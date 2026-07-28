@@ -1163,7 +1163,7 @@ func (c *Client) sendUploadMTUProbe(ctx context.Context, conn Connection, probeT
 	}
 	rtt := time.Since(startedAt)
 
-	packet, err := DnsParser.ExtractVPNResponse(response, useBase64)
+	packet, err := DnsParser.ExtractVPNResponse(response, useBase64, conn.Domain)
 	if err != nil {
 		c.logMTUProbe(
 			options.IsRetry,
@@ -1282,7 +1282,7 @@ func (c *Client) sendDownloadMTUProbe(ctx context.Context, conn Connection, prob
 
 	rtt := time.Since(startedAt)
 
-	packet, err := DnsParser.ExtractVPNResponse(response, useBase64)
+	packet, err := DnsParser.ExtractVPNResponse(response, useBase64, conn.Domain)
 	if err != nil {
 		c.logMTUProbe(
 			options.IsRetry,

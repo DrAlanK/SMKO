@@ -193,7 +193,7 @@ func buildTXTQuestionPacketPrepared(qname []byte, qType uint16, ednsUDPSize uint
 
 func BuildTXTResponsePacket(questionPacket []byte, answerName string, answerPayloads [][]byte) ([]byte, error) {
 	if len(answerPayloads) == 1 {
-		return buildSingleTXTResponsePacket(questionPacket, answerName, answerPayloads[0])
+		return buildSingleTXTResponsePacket(questionPacket, answerName, answerPayloads[0], Enums.DNS_RECORD_TYPE_TXT)
 	}
 
 	if len(questionPacket) < dnsHeaderSize {
@@ -253,7 +253,7 @@ func BuildTXTResponsePacket(questionPacket []byte, answerName string, answerPayl
 	return response, nil
 }
 
-func BuildVPNResponsePacket(questionPacket []byte, answerName string, packet VpnProto.Packet, baseEncode bool) ([]byte, error) {
+func BuildVPNResponsePacket(questionPacket []byte, answerName string, packet VpnProto.Packet, baseEncode bool, requestedRecordType uint16) ([]byte, error) {
 	rawFrame, err := VpnProto.BuildRawAuto(VpnProto.BuildOptions{
 		SessionID:       packet.SessionID,
 		PacketType:      packet.PacketType,
@@ -270,23 +270,50 @@ func BuildVPNResponsePacket(questionPacket []byte, answerName string, packet Vpn
 		return nil, err
 	}
 
-	maxChunk := maxTXTAnswerPayload
-	if baseEncode {
-		maxChunk = maxTXTEncodedChunk
-	}
-	if len(rawFrame) <= maxChunk {
-		return buildSingleTXTResponsePacket(questionPacket, answerName, buildTXTAnswerChunk(rawFrame, baseEncode))
-	}
+	// بر اساس نوع رکورد درخواست شده از سمت کلاینت (QType)، دیتای رمزنگاری شده را در رکورد متناظر قرار می‌دهیم
+	switch requestedRecordType {
+	case Enums.DNS_RECORD_TYPE_A:
+		return buildMultiRRResponsePacket(questionPacket, answerName, EncodeRDataA(rawFrame), requestedRecordType)
+	
+	case Enums.DNS_RECORD_TYPE_AAAA:
+		return buildMultiRRResponsePacket(questionPacket, answerName, EncodeRDataAAAA(rawFrame), requestedRecordType)
+		
+	case Enums.DNS_RECORD_TYPE_CNAME:
+		cnameData, err := EncodeRDataCNAME(rawFrame, answerName)
+		if err != nil {
+			return nil, err
+		}
+		// CNAME string -> bytes
+		cnameBytes, _ := encodeDNSNameStrict(cnameData)
+		return buildSingleTXTResponsePacket(questionPacket, answerName, cnameBytes, requestedRecordType)
+		
+	case Enums.DNS_RECORD_TYPE_SRV:
+		srvData, err := EncodeRDataSRV(rawFrame, answerName)
+		if err != nil {
+			return nil, err
+		}
+		return buildSingleTXTResponsePacket(questionPacket, answerName, srvData, requestedRecordType)
 
-	answerPayloads, err := buildTXTAnswerChunks(rawFrame, baseEncode)
-	if err != nil {
-		return nil, err
-	}
+	default:
+		// پیش‌فرض همان TXT است که قبلاً بود
+		maxChunk := maxTXTAnswerPayload
+		if baseEncode {
+			maxChunk = maxTXTEncodedChunk
+		}
+		if len(rawFrame) <= maxChunk {
+			return buildSingleTXTResponsePacket(questionPacket, answerName, buildTXTAnswerChunk(rawFrame, baseEncode), Enums.DNS_RECORD_TYPE_TXT)
+		}
 
-	return BuildTXTResponsePacket(questionPacket, answerName, answerPayloads)
+		answerPayloads, err := buildTXTAnswerChunks(rawFrame, baseEncode)
+		if err != nil {
+			return nil, err
+		}
+
+		return BuildTXTResponsePacket(questionPacket, answerName, answerPayloads)
+	}
 }
 
-func buildSingleTXTResponsePacket(questionPacket []byte, answerName string, answerPayload []byte) ([]byte, error) {
+func buildSingleTXTResponsePacket(questionPacket []byte, answerName string, answerPayload []byte, recordType uint16) ([]byte, error) {
 	if len(questionPacket) < dnsHeaderSize {
 		return nil, ErrPacketTooShort
 	}
@@ -311,9 +338,12 @@ func buildSingleTXTResponsePacket(questionPacket []byte, answerName string, answ
 	offset := dnsHeaderSize
 	offset += copy(response[offset:], questionBytes)
 	offset += copy(response[offset:], nameBytes)
-	binary.BigEndian.PutUint16(response[offset:offset+2], Enums.DNS_RECORD_TYPE_TXT)
+	
+	// این خط تغییر کرد تا نوع رکورد به جای TXT داینامیک شود
+	binary.BigEndian.PutUint16(response[offset:offset+2], recordType) 
+	
 	binary.BigEndian.PutUint16(response[offset+2:offset+4], Enums.DNSQ_CLASS_IN)
-	binary.BigEndian.PutUint32(response[offset+4:offset+8], 0)
+	binary.BigEndian.PutUint32(response[offset+4:offset+8], 0) // TTL=0
 	binary.BigEndian.PutUint16(response[offset+8:offset+10], uint16(len(answerPayload)))
 	offset += 10
 	offset += copy(response[offset:], answerPayload)
@@ -358,18 +388,56 @@ func sameDNSName(a string, b string) bool {
 	return strings.EqualFold(a, b)
 }
 
-func ExtractVPNResponse(packet []byte, baseEncoded bool) (VpnProto.Packet, error) {
+func ExtractVPNResponse(packet []byte, baseEncoded bool, baseDomain string) (VpnProto.Packet, error) {
 	parsed, err := ParsePacket(packet)
 	if err != nil {
 		return VpnProto.Packet{}, err
 	}
 
-	rawAnswers := extractTXTAnswerPayloads(parsed)
-	if len(rawAnswers) == 0 {
+	if len(parsed.Answers) == 0 {
 		return VpnProto.Packet{}, ErrTXTAnswerMissing
 	}
 
-	return assembleVPNResponse(rawAnswers, baseEncoded)
+	recordType := parsed.Answers[0].Type
+
+	switch recordType {
+	case Enums.DNS_RECORD_TYPE_A:
+		rawAnswers := extractARecords(parsed)
+		decoded, err := DecodeRDataA(rawAnswers)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		return VpnProto.ParseInflated(decoded)
+
+	case Enums.DNS_RECORD_TYPE_AAAA:
+		rawAnswers := extractAAAARecords(parsed)
+		decoded, err := DecodeRDataAAAA(rawAnswers)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		return VpnProto.ParseInflated(decoded)
+
+	case Enums.DNS_RECORD_TYPE_CNAME:
+		decoded, err := DecodeRDataCNAME(parsed.Answers[0].RData, baseDomain)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		return VpnProto.ParseInflated(decoded)
+
+	case Enums.DNS_RECORD_TYPE_SRV:
+		decoded, err := DecodeRDataSRV(parsed.Answers[0].RData, baseDomain)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		return VpnProto.ParseInflated(decoded)
+
+	default: // TXT
+		rawAnswers := extractTXTAnswerPayloads(parsed)
+		if len(rawAnswers) == 0 {
+			return VpnProto.Packet{}, ErrTXTAnswerMissing
+		}
+		return assembleVPNResponse(rawAnswers, baseEncoded)
+	}
 }
 
 func DescribeResponseWithoutTunnelPayload(packet []byte) string {
@@ -801,4 +869,83 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func buildMultiRRResponsePacket(questionPacket []byte, answerName string, chunks [][]byte, recordType uint16) ([]byte, error) {
+	if len(questionPacket) < dnsHeaderSize {
+		return nil, ErrPacketTooShort
+	}
+
+	header := parseHeader(questionPacket)
+	questionBytes, questionCount, questionEndOffset := extractQuestionSection(questionPacket, header)
+	optStart, optLen := findOPTRecordRange(questionPacket, header, questionEndOffset)
+
+	nameBytes, err := responseAnswerNameBytes(questionPacket, answerName)
+	if err != nil {
+		return nil, err
+	}
+
+	answerLen := 0
+	useAnswerNameCompression := len(chunks) > 1
+	for i, chunk := range chunks {
+		nameLen := len(nameBytes)
+		if useAnswerNameCompression && i > 0 {
+			nameLen = 2
+		}
+		answerLen += nameLen + 10 + len(chunk)
+	}
+
+	response := make([]byte, dnsHeaderSize+len(questionBytes)+answerLen+optLen)
+	binary.BigEndian.PutUint16(response[0:2], header.ID)
+	binary.BigEndian.PutUint16(response[2:4], buildResponseFlags(header.Flags, Enums.DNSR_CODE_NO_ERROR))
+	binary.BigEndian.PutUint16(response[4:6], questionCount)
+	binary.BigEndian.PutUint16(response[6:8], uint16(len(chunks))) // تعداد رکوردهای A یا AAAA
+	binary.BigEndian.PutUint16(response[8:10], 0)
+	binary.BigEndian.PutUint16(response[10:12], uint16(getARCount(optLen)))
+
+	offset := dnsHeaderSize
+	offset += copy(response[offset:], questionBytes)
+	firstAnswerNameOffset := offset
+
+	for i, chunk := range chunks {
+		if useAnswerNameCompression && i > 0 && firstAnswerNameOffset <= 0x3FFF {
+			binary.BigEndian.PutUint16(response[offset:offset+2], uint16(0xC000|firstAnswerNameOffset))
+			offset += 2
+		} else {
+			offset += copy(response[offset:], nameBytes)
+		}
+		binary.BigEndian.PutUint16(response[offset:offset+2], recordType)
+		binary.BigEndian.PutUint16(response[offset+2:offset+4], Enums.DNSQ_CLASS_IN)
+		binary.BigEndian.PutUint32(response[offset+4:offset+8], 0) // TTL=0
+		binary.BigEndian.PutUint16(response[offset+8:offset+10], uint16(len(chunk)))
+		offset += 10
+		offset += copy(response[offset:], chunk)
+	}
+
+	if optLen > 0 {
+		copy(response[offset:], questionPacket[optStart:optStart+optLen])
+	}
+
+	return response, nil
+}
+
+
+func extractARecords(parsed Packet) [][]byte {
+	var chunks [][]byte
+	for _, answer := range parsed.Answers {
+		if answer.Type == Enums.DNS_RECORD_TYPE_A && len(answer.RData) == 4 {
+			chunks = append(chunks, answer.RData)
+		}
+	}
+	return chunks
+}
+
+func extractAAAARecords(parsed Packet) [][]byte {
+	var chunks [][]byte
+	for _, answer := range parsed.Answers {
+		if answer.Type == Enums.DNS_RECORD_TYPE_AAAA && len(answer.RData) == 16 {
+			chunks = append(chunks, answer.RData)
+		}
+	}
+	return chunks
 }

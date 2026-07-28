@@ -196,7 +196,7 @@ func (s *Server) buildInvalidSessionErrorResponse(questionPacket []byte, request
 		SessionID:  sessionID,
 		PacketType: Enums.PACKET_ERROR_DROP,
 		Payload:    payload[:],
-	}, responseMode == mtuProbeModeBase64)
+	}, responseMode == mtuProbeModeBase64, Enums.DNS_RECORD_TYPE_TXT)
 	if err != nil {
 		return nil
 	}
@@ -213,7 +213,7 @@ func (s *Server) buildSessionBusyResponse(questionPacket []byte, requestName str
 		SessionID:  0,
 		PacketType: Enums.PACKET_SESSION_BUSY,
 		Payload:    payload[:],
-	}, responseMode == mtuProbeModeBase64)
+	}, responseMode == mtuProbeModeBase64, Enums.DNS_RECORD_TYPE_TXT)
 	if err != nil {
 		return nil
 	}
@@ -226,7 +226,9 @@ func (s *Server) buildSessionVPNResponse(questionPacket []byte, requestName stri
 	}
 	packet.SessionID = record.ID
 	packet.SessionCookie = record.Cookie
-	response, err := DnsParser.BuildVPNResponsePacket(questionPacket, requestName, packet, record.ResponseBase64)
+	
+	response, err := DnsParser.BuildVPNResponsePacket(questionPacket, requestName, packet, record.ResponseBase64, Enums.DNS_RECORD_TYPE_TXT)
+	
 	if err != nil {
 		return nil
 	}
@@ -822,7 +824,7 @@ func (s *Server) handleSessionInitRequest(questionPacket []byte, decision domain
 		SessionID:  0,
 		PacketType: Enums.PACKET_SESSION_ACCEPT,
 		Payload:    responsePayload,
-	}, record.ResponseMode == mtuProbeModeBase64)
+	}, record.ResponseMode == mtuProbeModeBase64, decision.QuestionType)
 	if err != nil {
 		return nil
 	}
@@ -852,7 +854,7 @@ func (s *Server) handleMTUUpRequest(questionPacket []byte, _ DnsParser.LitePacke
 		SessionID:  vpnPacket.SessionID,
 		PacketType: Enums.PACKET_MTU_UP_RES,
 		Payload:    responsePayload[:],
-	}, baseEncode)
+	}, baseEncode, decision.QuestionType)
 
 	if err != nil {
 		return nil
@@ -892,7 +894,7 @@ func (s *Server) handleMTUDownRequest(questionPacket []byte, _ DnsParser.LitePac
 		FragmentID:     vpnPacket.FragmentID,
 		TotalFragments: vpnPacket.TotalFragments,
 		Payload:        payload,
-	}, baseEncode)
+	}, baseEncode, decision.QuestionType)
 	if err != nil {
 		return nil
 	}

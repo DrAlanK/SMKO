@@ -13,6 +13,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,8 +24,33 @@ import (
 	"phantomdns-go/internal/client"
 	"phantomdns-go/internal/config"
 	"phantomdns-go/internal/runtimepath"
+	"phantomdns-go/internal/transport"
 	"phantomdns-go/internal/version"
 )
+
+func SetupTransport(dohURL, utlsFingerprint string) net.PacketConn {
+	if dohURL != "" {
+		utlsID, err := transport.SampleUTLSDistribution(utlsFingerprint)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "UTLS Error: %v\n", err)
+			os.Exit(1)
+		}
+
+		var rt http.RoundTripper = http.DefaultTransport
+		if utlsID != nil {
+			rt = transport.NewUTLSRoundTripper(nil, utlsID)
+		}
+
+		return transport.NewDoHPacketConn(rt, dohURL)
+	}
+
+	conn, err := net.ListenPacket("udp", "")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "UDP Error: %v\n", err)
+		os.Exit(1)
+	}
+	return conn
+}
 
 func samePath(a string, b string) bool {
 	if a == "" || b == "" {
@@ -243,12 +270,11 @@ func main() {
 
 	log := app.Log()
 	if log != nil {
-		log.Infof("\U0001F680 <green>phantomdns Client Started</green>")
-		log.Infof("\U0001F4C4 <green>Configuration loaded from: <cyan>%s</cyan></green>", resolvedConfigPath)
-		log.Infof("\U0001F5C2  <green>Connection Catalog: <cyan>%d</cyan> domain-resolver pairs</green>", app.Balancer().TotalCount())
+		log.Infof("🚀 <green>phantomdns Client Started</green>")
+		log.Infof("📄 <green>Configuration loaded from: <cyan>%s</cyan></green>", resolvedConfigPath)
+		log.Infof("🗂  <green>Connection Catalog: <cyan>%d</cyan> domain-resolver pairs</green>", app.Balancer().TotalCount())
 	}
 
-	// Wait for termination signal
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -259,6 +285,6 @@ func main() {
 	}
 
 	if log != nil {
-		log.Infof("\U0001F6D1 <red>Shutting down...</red>")
+		log.Infof("🛑 <red>Shutting down...</red>")
 	}
 }

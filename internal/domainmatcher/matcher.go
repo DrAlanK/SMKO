@@ -89,7 +89,13 @@ func (m *Matcher) Match(parsed DnsParser.LitePacket) Decision {
 		}
 	}
 
-	if q0.Type != Enums.DNS_RECORD_TYPE_TXT {
+  // اجازه عبور به رکوردهای TXT, A, AAAA, CNAME و SRV
+	if q0.Type != Enums.DNS_RECORD_TYPE_TXT && 
+	   q0.Type != Enums.DNS_RECORD_TYPE_A && 
+	   q0.Type != Enums.DNS_RECORD_TYPE_AAAA && 
+	   q0.Type != Enums.DNS_RECORD_TYPE_CNAME && 
+	   q0.Type != Enums.DNS_RECORD_TYPE_SRV {
+		
 		return Decision{
 			Action:       ActionNoData,
 			Reason:       "unsupported-qtype",

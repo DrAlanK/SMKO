@@ -388,7 +388,8 @@ func sameDNSName(a string, b string) bool {
 	return strings.EqualFold(a, b)
 }
 
-func ExtractVPNResponse(packet []byte, baseEncoded bool, baseDomain string) (VpnProto.Packet, error) {
+// پارامتر سوم حذف شد تا کلاینت بدون تغییر کامپایل شود
+func ExtractVPNResponse(packet []byte, baseEncoded bool) (VpnProto.Packet, error) {
 	parsed, err := ParsePacket(packet)
 	if err != nil {
 		return VpnProto.Packet{}, err
@@ -418,6 +419,11 @@ func ExtractVPNResponse(packet []byte, baseEncoded bool, baseDomain string) (Vpn
 		return VpnProto.ParseInflated(decoded)
 
 	case Enums.DNS_RECORD_TYPE_CNAME:
+		rname, _, err := parseName(parsed.Answers[0].RData, 0)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		baseDomain := extractBaseDomain(parsed, rname)
 		decoded, err := DecodeRDataCNAME(parsed.Answers[0].RData, baseDomain)
 		if err != nil {
 			return VpnProto.Packet{}, err
@@ -425,6 +431,14 @@ func ExtractVPNResponse(packet []byte, baseEncoded bool, baseDomain string) (Vpn
 		return VpnProto.ParseInflated(decoded)
 
 	case Enums.DNS_RECORD_TYPE_SRV:
+		if len(parsed.Answers[0].RData) < 6 {
+			return VpnProto.Packet{}, ErrTXTAnswerMalformed
+		}
+		rname, _, err := parseName(parsed.Answers[0].RData, 6)
+		if err != nil {
+			return VpnProto.Packet{}, err
+		}
+		baseDomain := extractBaseDomain(parsed, rname)
 		decoded, err := DecodeRDataSRV(parsed.Answers[0].RData, baseDomain)
 		if err != nil {
 			return VpnProto.Packet{}, err
@@ -948,4 +962,30 @@ func extractAAAARecords(parsed Packet) [][]byte {
 		}
 	}
 	return chunks
+}
+
+// extractBaseDomain به صورت خودکار دامنه را از پکت استخراج می‌کند
+func extractBaseDomain(parsed Packet, rdataDomain string) string {
+	if len(parsed.Questions) == 0 {
+		return ""
+	}
+	qname := parsed.Questions[0].Name
+	
+	qParts := strings.Split(strings.TrimSuffix(strings.ToLower(qname), "."), ".")
+	rParts := strings.Split(strings.TrimSuffix(strings.ToLower(rdataDomain), "."), ".")
+	
+	i := len(qParts) - 1
+	j := len(rParts) - 1
+	var suffix []string
+	
+	for i >= 0 && j >= 0 {
+		if qParts[i] == rParts[j] {
+			suffix = append([]string{qParts[i]}, suffix...)
+			i--
+			j--
+		} else {
+			break
+		}
+	}
+	return strings.Join(suffix, ".")
 }

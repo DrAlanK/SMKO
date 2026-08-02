@@ -112,12 +112,20 @@ MIN_VPN_LABEL_LENGTH = 1
 EOF
     fi
 
-    # ایجاد میانبر دسترسی سریع (alias) برای اجرای اسکریپت
+# ایجاد میانبر دسترسی سریع (alias) برای اجرای اسکریپت
     cat <<EOF > /usr/local/bin/phantom
 #!/usr/bin/env bash
 bash $INSTALL_DIR/server_linux_install.sh "\$@"
 EOF
     chmod +x /usr/local/bin/phantom
+
+    # ------------- این بخش اضافه شد -------------
+    info "Downloading PhantomDNS Source Code..."
+    rm -rf /tmp/phantomdns_src
+    git clone https://github.com/DrAlanK/PhantomDNS.git /tmp/phantomdns_src >/dev/null 2>&1
+    cp -r /tmp/phantomdns_src/* "$INSTALL_DIR"/
+    rm -rf /tmp/phantomdns_src
+    # --------------------------------------------
 
     info "Installing Go & Compiling Source..."
     if ! command -v go >/dev/null 2>&1; then

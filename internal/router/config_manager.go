@@ -12,6 +12,7 @@ import (
 
 type TunnelConfig struct {
 	Password string `json:"password"`
+	MethodID int    `json:"method_id"`
 	MTU      int    `json:"mtu"`
 	Tag      string `json:"tag"`
 	codec    *security.Codec

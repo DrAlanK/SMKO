@@ -1,149 +1,137 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
-IFS=$'\n\t'
 
-# --- Premium Cyber Network Colors ---
-BLUE='\033[1;34m'
-CYAN='\033[1;36m'
-GREEN='\033[1;32m'
-WHITE='\033[1;37m'
-RED='\033[1;31m'
-NC='\033[0m'
-BOLD='\033[1m'
+# ══════════════════════════════════════════
+#  PhantomDNS Server Setup & Manager
+# ══════════════════════════════════════════
 
-log_header() { echo -e "\n${CYAN}${BOLD}▶ $1${NC}"; }
-log_info() { echo -e "${BLUE}[INFO]${NC} ${WHITE}$1${NC}"; }
-log_success() { echo -e "${GREEN}[DONE]${NC} ${WHITE}$1${NC}"; }
-log_error() { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
-
-cat << "EOF"
-[1;36m
-  _____  _                 _                  _____  _   _  _____ 
- |  __ \| |               | |                |  __ \| \ | |/ ____|
- | |__) | |__   __ _ _ __ | |_ ___  _ __ ___ | |  | |  \| | (___  
- |  ___/| '_ \ / _` | '_ \| __/ _ \| '_ ` _ \| |  | | . ` |\___ \ 
- | |    | | | | (_| | | | | || (_) | | | | | | |__| | |\  |____) |
- |_|    |_| |_|\__,_|_| |_|\__\___/|_| |_| |_|_____/|_| \_|_____/ 
-[0m
-EOF
-echo -e "${BLUE}${BOLD}         PhantomDNS Multi-User Core Setup${NC}\n"
-
-if [[ "${EUID}" -ne 0 ]]; then
-  log_error "Please run this script as root (sudo)."
-fi
+# رفع مشکل خواندن ورودی در صورت اجرای اسکریپت با curl
+exec < /dev/tty
 
 INSTALL_DIR="/opt/PhantomDNS"
 CONF_DIR="/etc/phantomdns"
+USERS_FILE="$CONF_DIR/users.json"
+SERVER_CFG="$CONF_DIR/server_config.toml"
 
-log_header "Preparing Server Environment"
-log_info "Updating packages and installing dependencies..."
-apt-get update -y >/dev/null 2>&1 || yum check-update -y >/dev/null 2>&1
-apt-get install -y git curl wget lsof iptables net-tools unzip >/dev/null 2>&1 || yum install -y git curl wget lsof iptables net-tools unzip >/dev/null 2>&1
-log_success "System dependencies installed."
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+CYAN='\033[1;36m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 
-log_header "Installing Go Compiler"
-if ! command -v go >/dev/null 2>&1; then
-    log_info "Downloading and installing Go..."
-    wget -q https://go.dev/dl/go1.22.1.linux-amd64.tar.gz
-    rm -rf /usr/local/go && tar -C /usr/local -xzf go1.22.1.linux-amd64.tar.gz
-    rm -f go1.22.1.linux-amd64.tar.gz
-    export PATH=$PATH:/usr/local/go/bin
-    echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile
-    log_success "Go compiler installed successfully."
-else
-    log_success "Go compiler is already installed."
-fi
+info()    { echo -e "${GREEN}[+]${NC} $1"; }
+warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
+error()   { echo -e "${RED}[-]${NC} $1"; exit 1; }
 
-log_header "Managing Port 53"
-systemctl stop systemd-resolved 2>/dev/null || true
-systemctl disable systemd-resolved >/dev/null 2>&1 || true
-fuser -k 53/udp 2>/dev/null || true
-fuser -k 53/tcp 2>/dev/null || true
-log_success "Port 53 successfully freed for PhantomDNS."
-
-log_header "Deploying PhantomDNS Core"
-if [ ! -d "$INSTALL_DIR" ]; then
-  git clone https://github.com/DrAlanK/phantomdns.git "$INSTALL_DIR" >/dev/null 2>&1
-else
-  cd "$INSTALL_DIR"
-  git pull >/dev/null 2>&1 || true
-fi
-
-log_info "Compiling the server binary..."
-cd "$INSTALL_DIR"
-
-export GOPROXY=https://goproxy.cn,direct
-
-go build -o phantomdns-server cmd/server/main.go
-chmod +x phantomdns-server
-log_success "Compilation finished."
-
-log_header "Setting Up PhantomDNS CLI Manager"
-mkdir -p "$CONF_DIR"
-
-# ساخت دستور میانبر سراسری phantom
-cat <<EOF > "/usr/local/bin/phantom"
-#!/usr/bin/env bash
-$INSTALL_DIR/phantomdns-server -users -config $CONF_DIR/server_config.toml
-EOF
-chmod +x "/usr/local/bin/phantom"
-
-# گرفتن اطلاعات ادمین فقط در صورتی که قبلا کانفیگ نشده باشه
-if [ ! -f "$CONF_DIR/server_config.toml" ]; then
-  log_info "Interactive Configuration (First Admin User)"
-  
-  while true; do
-    read -p "Enter your Main Domain (e.g., ns1.mydomain.com): " SERVER_DOMAIN
-    if [[ -n "$SERVER_DOMAIN" ]]; then
-      break
-    else
-      echo -e "${RED}[!] Domain cannot be empty.${NC}"
+check_root() {
+    if [[ "${EUID}" -ne 0 ]]; then
+        error "This script must be run as root (sudo)."
     fi
-  done
-
-  while true; do
-    read -p "Enter connection password for this domain: " DOMAIN_PASSWORD
-    if [[ -n "$DOMAIN_PASSWORD" ]]; then
-      break
-    else
-      echo -e "${RED}[!] Password cannot be empty.${NC}"
-    fi
-  done
-
-  read -p "Enter Forward Port (Where should decrypted traffic go? Default: 1080): " FORWARD_PORT
-  FORWARD_PORT=${FORWARD_PORT:-1080}
-
-  cat <<EOF > "$CONF_DIR/users.json"
-{
-    "routes": {
-        "$SERVER_DOMAIN": {
-            "password": "$DOMAIN_PASSWORD",
-            "mtu": 1400,
-            "tag": "Admin-Primary"
-        }
-    }
 }
-EOF
 
-  cat <<EOF > "$CONF_DIR/server_config.toml"
+wait_for_enter() {
+    echo ""
+    read -rp "  Press Enter to continue..." _
+}
+
+# ─── System Tuning & Network (MasterDnsVPN Tactics) ───
+
+free_port_53() {
+    info "Freeing Port 53..."
+    if systemctl is-active --quiet systemd-resolved; then
+        if [[ -f /etc/systemd/resolved.conf ]]; then
+            sed -i 's/^#\?DNSStubListener=.*/DNSStubListener=no/' /etc/systemd/resolved.conf || true
+            systemctl restart systemd-resolved || true
+        fi
+    fi
+    fuser -k 53/udp 2>/dev/null || true
+    fuser -k 53/tcp 2>/dev/null || true
+}
+
+configure_firewall() {
+    info "Configuring Firewall..."
+    if command -v ufw >/dev/null 2>&1 && ufw status | grep -qw active; then
+        ufw allow 53/udp >/dev/null 2>&1 || true
+        ufw allow 53/tcp >/dev/null 2>&1 || true
+    elif command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+        firewall-cmd --permanent --add-port=53/udp >/dev/null 2>&1 || true
+        firewall-cmd --permanent --add-port=53/tcp >/dev/null 2>&1 || true
+        firewall-cmd --reload >/dev/null 2>&1 || true
+    elif command -v iptables >/dev/null 2>&1; then
+        iptables -C INPUT -p udp --dport 53 -j ACCEPT 2>/dev/null || iptables -I INPUT -p udp --dport 53 -j ACCEPT
+        iptables -C INPUT -p tcp --dport 53 -j ACCEPT 2>/dev/null || iptables -I INPUT -p tcp --dport 53 -j ACCEPT
+        command -v netfilter-persistent >/dev/null 2>&1 && netfilter-persistent save >/dev/null 2>&1 || true
+    fi
+}
+
+tune_kernel() {
+    info "Applying Kernel & Limits tuning..."
+    cat > /etc/sysctl.d/99-phantomdns.conf <<'EOF'
+fs.file-max = 2097152
+net.core.somaxconn = 65535
+net.core.rmem_default = 262144
+net.core.wmem_default = 262144
+net.core.rmem_max = 33554432
+net.core.wmem_max = 33554432
+EOF
+    sysctl -p /etc/sysctl.d/99-phantomdns.conf >/dev/null 2>&1 || true
+}
+
+# ─── Core Operations ──────────────────────────────
+
+do_install() {
+    clear
+    echo -e "${CYAN}Installing PhantomDNS...${NC}\n"
+    
+    info "Installing dependencies..."
+    apt-get update -qq -y >/dev/null 2>&1 || yum update -qq -y >/dev/null 2>&1 || true
+    apt-get install -y -qq jq curl wget lsof iptables net-tools unzip openssl >/dev/null 2>&1 || yum install -y -qq jq curl wget lsof iptables net-tools unzip openssl >/dev/null 2>&1
+    
+    free_port_53
+    configure_firewall
+    tune_kernel
+
+    mkdir -p "$CONF_DIR"
+    mkdir -p "$INSTALL_DIR"
+
+    # ساخت فایل users.json خالی در صورت عدم وجود
+    if [[ ! -f "$USERS_FILE" ]]; then
+        echo '{"routes": {}}' > "$USERS_FILE"
+    fi
+
+    if [[ ! -f "$SERVER_CFG" ]]; then
+        cat <<EOF > "$SERVER_CFG"
 PROTOCOL_TYPE = "SOCKS5"
 UDP_HOST = "0.0.0.0"
 UDP_PORT = 53
-USE_EXTERNAL_SOCKS5 = true
+USE_EXTERNAL_SOCKS5 = false
 FORWARD_IP = "127.0.0.1"
-FORWARD_PORT = $FORWARD_PORT
-DOMAIN = ["$SERVER_DOMAIN"]
+FORWARD_PORT = 1080
 LOG_LEVEL = "INFO"
-DATA_ENCRYPTION_METHOD = 2
 MIN_VPN_LABEL_LENGTH = 1
 EOF
-fi
+    fi
 
-log_success "Global 'phantom' command created & configured!"
+    # ایجاد میانبر دسترسی سریع (alias) برای اجرای اسکریپت
+    cat <<EOF > /usr/local/bin/phantom
+#!/usr/bin/env bash
+bash $INSTALL_DIR/server_linux_install.sh "\$@"
+EOF
+    chmod +x /usr/local/bin/phantom
 
-log_header "Systemd Service Setup"
-cat <<EOF > /etc/systemd/system/phantomdns.service
+    info "Installing Go & Compiling Source..."
+    if ! command -v go >/dev/null 2>&1; then
+        wget -q https://go.dev/dl/go1.22.1.linux-amd64.tar.gz
+        rm -rf /usr/local/go && tar -C /usr/local -xzf go1.22.1.linux-amd64.tar.gz
+        rm -f go1.22.1.linux-amd64.tar.gz
+        export PATH=$PATH:/usr/local/go/bin
+    fi
+
+    cd "$INSTALL_DIR" || exit 1
+    go build -o phantomdns-server cmd/server/main.go
+    chmod +x phantomdns-server
+
+    cat <<EOF > /etc/systemd/system/phantomdns.service
 [Unit]
 Description=PhantomDNS Multi-User Core
 After=network-online.target
@@ -152,7 +140,7 @@ After=network-online.target
 Type=simple
 User=root
 WorkingDirectory=$INSTALL_DIR
-ExecStart=$INSTALL_DIR/phantomdns-server -config $CONF_DIR/server_config.toml
+ExecStart=$INSTALL_DIR/phantomdns-server -users $USERS_FILE -config $SERVER_CFG
 Restart=always
 RestartSec=3
 LimitNOFILE=1048576
@@ -161,13 +149,184 @@ LimitNOFILE=1048576
 WantedBy=multi-user.target
 EOF
 
-systemctl daemon-reload
-systemctl enable phantomdns.service >/dev/null 2>&1
-systemctl restart phantomdns.service
+    systemctl daemon-reload
+    systemctl enable --now phantomdns.service >/dev/null 2>&1
 
-echo -e "\n${CYAN}======================================================${NC}"
-echo -e " ${BOLD}${GREEN}       PHANTOM DNS INSTALLED SUCCESSFULLY!${NC}"
-echo -e "${CYAN}======================================================${NC}"
-echo -e "${WHITE}  To manage users anytime, just type: ${CYAN}phantom${NC}"
-echo -e "${WHITE}  To check server logs, type: ${CYAN}journalctl -u phantomdns -f${NC}"
-echo -e "\n${BLUE}Powered by @DrAlanCH | @DR_A_88${NC}\n"
+    info "Installation Complete! Type 'phantom' to manage users."
+}
+
+do_uninstall() {
+    clear
+    read -rp "Are you sure you want to uninstall PhantomDNS? [y/N]: " confirm
+    if [[ "${confirm,,}" != "y" ]]; then
+        return
+    fi
+    
+    info "Stopping services..."
+    systemctl stop phantomdns.service 2>/dev/null || true
+    systemctl disable phantomdns.service 2>/dev/null || true
+    rm -f /etc/systemd/system/phantomdns.service
+    systemctl daemon-reload
+
+    info "Removing files..."
+    rm -rf "$CONF_DIR"
+    rm -f /usr/local/bin/phantom
+    info "Uninstall complete."
+}
+
+# ─── User Management (SlipGate Style) ───────────
+
+generate_key() {
+    local method="$1"
+    # AES-128 (16 bytes), AES-192 (24 bytes), AES-256/ChaCha20 (32 bytes)
+    if [[ "$method" == "3" ]]; then
+        openssl rand -hex 16
+    elif [[ "$method" == "4" ]]; then
+        openssl rand -hex 24
+    else
+        openssl rand -hex 32
+    fi
+}
+
+add_user() {
+    echo -e "\n  ── Add New User ──"
+    read -rp "  1. Enter Subdomain (e.g. user1.example.com): " domain
+    domain=$(echo "$domain" | tr -d ' ')
+    if [[ -z "$domain" ]]; then warn "Domain cannot be empty!"; return; fi
+
+    echo ""
+    echo "  Encryption Methods:"
+    echo "  0) None"
+    echo "  1) XOR (Fastest, Low Security)"
+    echo "  2) ChaCha20 (Recommended)"
+    echo "  3) AES-128-GCM"
+    echo "  4) AES-192-GCM"
+    echo "  5) AES-256-GCM"
+    read -rp "  2. Select Encryption Mode [0-5]: " enc_mod
+    if ! [[ "$enc_mod" =~ ^[0-5]$ ]]; then enc_mod="2"; fi
+
+    local key
+    if [[ "$enc_mod" == "0" || "$enc_mod" == "1" ]]; then
+        key="phantom-fast-key" # برای 0 و 1 طول کلید مهم نیست
+    else
+        key=$(generate_key "$enc_mod")
+    fi
+
+    # استفاده از jq برای تزریق دیتای کاربر به فایل
+    jq ".routes[\"$domain\"] = {\"password\": \"$key\", \"method_id\": $enc_mod, \"tag\": \"Client\"}" "$USERS_FILE" > "${USERS_FILE}.tmp" && mv "${USERS_FILE}.tmp" "$USERS_FILE"
+
+    systemctl restart phantomdns.service
+
+    echo -e "\n${GREEN}  User successfully created!${NC}"
+    echo -e "  ────────────────────────────────────────"
+    echo -e "  ${CYAN}Domain:${NC}          $domain"
+    echo -e "  ${CYAN}Encryption Mod:${NC}  $enc_mod"
+    echo -e "  ${CYAN}Encryption Key:${NC}  $key"
+    echo -e "  ────────────────────────────────────────\n"
+}
+
+list_users() {
+    echo -e "\n  ── Active Users ──"
+    if [[ ! -f "$USERS_FILE" ]]; then warn "users.json not found!"; return; fi
+    
+    local count
+    count=$(jq '.routes | length' "$USERS_FILE")
+    if [[ "$count" -eq 0 ]]; then
+        echo "  (No users configured yet)"
+        return
+    fi
+
+    jq -r '.routes | to_entries[] | "  Domain: \(.key) \n  Mode: \(.value.method_id) | Key: \(.value.password)\n"' "$USERS_FILE"
+}
+
+delete_user() {
+    echo -e "\n  ── Remove User ──"
+    read -rp "  Enter Domain to remove: " domain
+    domain=$(echo "$domain" | tr -d ' ')
+    
+    if jq -e ".routes[\"$domain\"]" "$USERS_FILE" >/dev/null; then
+        jq "del(.routes[\"$domain\"])" "$USERS_FILE" > "${USERS_FILE}.tmp" && mv "${USERS_FILE}.tmp" "$USERS_FILE"
+        systemctl restart phantomdns.service
+        info "User '$domain' removed successfully."
+    else
+        warn "Domain '$domain' not found."
+    fi
+}
+
+do_manage_users() {
+    while true; do
+        clear
+        echo "══════════════════════════════════════════"
+        echo "  User Management"
+        echo "══════════════════════════════════════════"
+        echo "  1) Add user"
+        echo "  2) Delete user"
+        echo "  3) List users"
+        echo "  0) Back to main menu"
+        echo ""
+        read -rp "  Choose [0-3]: " uchoice
+
+        case "${uchoice}" in
+            1) add_user; wait_for_enter ;;
+            2) delete_user; wait_for_enter ;;
+            3) list_users; wait_for_enter ;;
+            0) break ;;
+            *) echo "  Invalid choice." ;;
+        esac
+    done
+}
+
+# ─── Main Menu ──────────────────────────────────
+
+show_menu() {
+    while true; do
+        clear
+        echo -e "${CYAN}"
+        echo "  _____  _                 _                  _____  _   _  _____ "
+        echo " |  __ \| |               | |                |  __ \| \ | |/ ____|"
+        echo " | |__) | |__   __ _ _ __ | |_ ___  _ __ ___ | |  | |  \| | (___  "
+        echo " |  ___/| '_ \ / _\` | '_ \| __/ _ \| '_ \` _ \| |  | | . \` |\___ \ "
+        echo " | |    | | | | (_| | | | | || (_) | | | | | | |__| | |\  |____) |"
+        echo " |_|    |_| |_|\__,_|_| |_|\__\___/|_| |_| |_|_____/|_| \_|_____/ "
+        echo -e "${NC}"
+        
+        local status="not installed"
+        if systemctl is-active --quiet phantomdns.service 2>/dev/null; then
+            status="${GREEN}running${NC}"
+        elif [[ -f /etc/systemd/system/phantomdns.service ]]; then
+            status="${RED}stopped${NC}"
+        fi
+        
+        echo -e "  Status: $status"
+        echo "  ────────────────────────────────────────"
+        
+        if [[ "$status" == "not installed" ]]; then
+            echo "  1) Install PhantomDNS"
+            echo "  0) Exit"
+            echo ""
+            read -rp "  Choose [0-1]: " choice
+            case "${choice}" in
+                1) do_install; wait_for_enter ;;
+                0) exit 0 ;;
+            esac
+        else
+            echo "  1) Manage Users (Add/List/Remove)"
+            echo "  2) Restart Service"
+            echo "  3) View Logs"
+            echo "  4) Uninstall"
+            echo "  0) Exit"
+            echo ""
+            read -rp "  Choose [0-4]: " choice
+            case "${choice}" in
+                1) do_manage_users ;;
+                2) systemctl restart phantomdns.service; info "Restarted!"; wait_for_enter ;;
+                3) journalctl -u phantomdns.service -n 50 --no-pager; wait_for_enter ;;
+                4) do_uninstall; wait_for_enter ;;
+                0) exit 0 ;;
+            esac
+        fi
+    done
+}
+
+check_root
+show_menu

@@ -1,9 +1,6 @@
-// ==============================================================================
-// phantomdns
-// Author: DrAlanK
-// Github: https://github.com/DrAlanK
-// Year: 2026
-// ==============================================================================
+// ============================================================
+// 📁 File: cmd/server/main.go
+// ============================================================
 package main
 
 import (
@@ -19,7 +16,7 @@ import (
 
 	"phantomdns-go/internal/config"
 	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/router" // 👈 پکیج روتر برای سیستم مدیریت کاربران اضافه شد
+	"phantomdns-go/internal/router"
 	"phantomdns-go/internal/runtimepath"
 	"phantomdns-go/internal/security"
 	UDPServer "phantomdns-go/internal/udpserver"
@@ -27,6 +24,10 @@ import (
 )
 
 func waitForExitInput() {
+	stat, _ := os.Stdin.Stat()
+	if (stat.Mode() & os.ModeCharDevice) == 0 {
+		return // در حالت سرویس پس‌زمینه منتظر کیبورد نمان
+	}
 	_, _ = fmt.Fprint(os.Stderr, "Press Enter to exit...")
 	reader := bufio.NewReader(os.Stdin)
 	_, _ = reader.ReadString('\n')
@@ -43,8 +44,9 @@ func main() {
 	genKeyFlag := flag.Bool("genkey", false, "Generate encryption key and exit")
 	nowaitFlag := flag.Bool("nowait", false, "Do not wait for input on exit (useful for scripting)")
 	
-	// 👈 فلگ جدید برای ورود به محیط تعاملی مدیریت کاربران
-	manageUsersFlag := flag.Bool("users", false, "Open interactive user management CLI")
+	// 👈 تعریف فلگ‌های جدید به صورت استاندارد
+	usersPath := flag.String("users", "/etc/phantomdns/users.json", "Path to users.json file")
+	manageFlag := flag.Bool("manage", false, "Open interactive user management CLI")
 
 	configFlags, err := config.NewServerConfigFlagBinder(flag.CommandLine)
 	if err != nil {
@@ -53,9 +55,15 @@ func main() {
 	}
 	flag.Parse()
 
-	// 👈 اگر سرور با فلگ -users اجرا شد، منیجر رو باز کن و بعد خارج شو
-	if *manageUsersFlag {
-		router.RunInteractiveManager("/etc/phantomdns/users.json")
+	// 👈 منطق هوشمند نقطه ورود (Smart Entrypoint)
+	if len(os.Args) == 1 || *manageFlag {
+		stat, _ := os.Stdin.Stat()
+		if (stat.Mode() & os.ModeCharDevice) == 0 {
+			fmt.Println("❌ Error: Interactive menu cannot run in background/daemon mode (no TTY attached).")
+			os.Exit(1)
+		}
+		// ارسال مسیر داینامیک به روتر
+		router.RunInteractiveManager(*usersPath)
 		return
 	}
 
@@ -127,15 +135,9 @@ func main() {
 	}
 	if *genKeyFlag {
 		if keyInfo.Generated {
-			log.Infof(
-				"\U0001F5DD\uFE0F <green>Encryption Key Generated, Path: <cyan>%s</cyan></green>",
-				keyInfo.Path,
-			)
+			log.Infof("\U0001F5DD\uFE0F <green>Encryption Key Generated, Path: <cyan>%s</cyan></green>", keyInfo.Path)
 		} else {
-			log.Infof(
-				"\U0001F5C2 <yellow>Encryption Key Already Exists, Path: <cyan>%s</cyan></yellow>",
-				keyInfo.Path,
-			)
+			log.Infof("\U0001F5C2 <yellow>Encryption Key Already Exists, Path: <cyan>%s</cyan></yellow>", keyInfo.Path)
 		}
 		return
 	}
@@ -149,18 +151,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv := UDPServer.New(cfg, log, codec)
+	// 👈 مسیر فایل کاربران به سازنده سرور ارسال می‌شود
+	srv := UDPServer.New(cfg, log, codec, *usersPath)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	log.Infof("\U0001F680 <green>Server Configuration Loaded</green>")
 	if len(cfg.Domain) > 0 {
-		log.Infof(
-			"\U0001F310 <green>Allowed Domains: <cyan>%s</cyan>, Min Label:<cyan>%d</cyan></green>",
-			strings.Join(cfg.Domain, ", "),
-			cfg.MinVPNLabelLength,
-		)
+		log.Infof("\U0001F310 <green>Allowed Domains: <cyan>%s</cyan>, Min Label:<cyan>%d</cyan></green>", strings.Join(cfg.Domain, ", "), cfg.MinVPNLabelLength)
 	} else {
 		log.Errorf("\u26A0\uFE0F <yellow>No Allowed Domains Configured!</yellow>")
 		if !*nowaitFlag {
@@ -169,34 +168,19 @@ func main() {
 		os.Exit(1)
 	}
 
-	log.Infof(
-		"\U0001F510 <green>Encryption Method: <cyan>%s</cyan> <gray>(id=%d)</gray></green>",
-		keyInfo.MethodName,
-		keyInfo.MethodID,
-	)
+	log.Infof("\U0001F510 <green>Encryption Method: <cyan>%s</cyan> <gray>(id=%d)</gray></green>", keyInfo.MethodName, keyInfo.MethodID)
 	if cfg.UseExternalSOCKS5 {
 		authMode := "OFF"
 		if cfg.SOCKS5Auth {
 			authMode = "ON"
 		}
-		log.Infof(
-			"\U0001F9E6 <green>External SOCKS5 Upstream: <cyan>%s:%d</cyan> <magenta>|</magenta> Auth: <cyan>%s</cyan></green>",
-			cfg.ForwardIP,
-			cfg.ForwardPort,
-			authMode,
-		)
+		log.Infof("\U0001F9E6 <green>External SOCKS5 Upstream: <cyan>%s:%d</cyan> <magenta>|</magenta> Auth: <cyan>%s</cyan></green>", cfg.ForwardIP, cfg.ForwardPort, authMode)
 	}
 
 	if keyInfo.Generated {
-		log.Warnf(
-			"\U0001F5DD\uFE0F <yellow>Encryption Key Generated, Path: <cyan>%s</cyan></yellow>",
-			keyInfo.Path,
-		)
+		log.Warnf("\U0001F5DD\uFE0F <yellow>Encryption Key Generated, Path: <cyan>%s</cyan></yellow>", keyInfo.Path)
 	} else {
-		log.Infof(
-			"\U0001F5C2 <green>Encryption Key Loaded, Path: <cyan>%s</cyan></green>",
-			keyInfo.Path,
-		)
+		log.Infof("\U0001F5C2 <green>Encryption Key Loaded, Path: <cyan>%s</cyan></green>", keyInfo.Path)
 	}
 
 	log.Infof("\U0001F511 <green>Active Encryption Key: <yellow>%s</yellow></green>", keyInfo.Key)

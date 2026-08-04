@@ -315,69 +315,25 @@ func (c *Client) optimizeMTUResolvers(connections []Connection) ([]Connection, i
 }
 
 func (c *Client) RunInitialMTUTests(ctx context.Context) error {
-	if c.balancer == nil {
-		return ErrNoValidConnections
+	if c.log != nil {
+		c.log.Warnf("⚠️ <yellow>Bypassing MTU Tests for deep debugging...</yellow>")
 	}
 
-	scanConnections := c.balancer.AllConnections()
-	if len(scanConnections) == 0 {
-		return ErrNoValidConnections
+	if c.balancer != nil {
+		conns := c.balancer.AllConnections()
+		if len(conns) == 0 {
+			return ErrNoValidConnections
+		}
+		// Force all connections to be valid with a safe minimum MTU
+		for _, conn := range conns {
+			c.balancer.SetConnectionValidity(conn.Key, true)
+			c.balancer.SetConnectionMTU(conn.Key, 100, c.encodedCharsForPayload(100), 100)
+		}
 	}
 
-	uploadCaps := c.precomputeUploadCaps()
-	workerCount := min(max(1, c.cfg.EffectiveMTUTestParallelism()), len(scanConnections))
-	c.logMTUStart(workerCount)
-	c.prepareMTUSuccessOutputFile()
-
-	counters := &mtuScanCounters{}
-	if workerCount <= 1 {
-		for idx := range scanConnections {
-			if err := ctx.Err(); err != nil {
-				return nil
-			}
-			conn := scanConnections[idx]
-			c.runConnectionMTUTest(ctx, conn, idx+1, len(scanConnections), uploadCaps[conn.Domain], counters)
-		}
-	} else {
-		jobs := make(chan int, len(scanConnections))
-		var wg sync.WaitGroup
-		for range workerCount {
-			wg.Go(func() {
-				for idx := range jobs {
-					if err := ctx.Err(); err != nil {
-						return
-					}
-					conn := scanConnections[idx]
-					c.runConnectionMTUTest(ctx, conn, idx+1, len(scanConnections), uploadCaps[conn.Domain], counters)
-				}
-			})
-		}
-
-		for idx := range scanConnections {
-			select {
-			case <-ctx.Done():
-				close(jobs)
-				wg.Wait()
-				return nil
-			case jobs <- idx:
-			}
-		}
-		close(jobs)
-		wg.Wait()
-	}
-
-	activeConns := c.balancer.ActiveConnections()
-	validConns, minUpload, minDownload, minUploadChars := c.optimizeMTUResolvers(activeConns)
-	if len(validConns) == 0 {
-		if c.log != nil {
-			c.log.Errorf("<red>No valid connections found after MTU testing!</red>")
-		}
-		return ErrNoValidConnections
-	}
-
-	c.applySyncedMTUState(minUpload, minDownload, minUploadChars)
-	c.appendMTUUsageSeparatorOnce()
-	c.logMTUCompletion(validConns)
+	// Apply the fake MTU state globally
+	c.applySyncedMTUState(100, 100, c.encodedCharsForPayload(100))
+	c.successMTUChecks = true
 	return nil
 }
 

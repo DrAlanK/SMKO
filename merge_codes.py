@@ -2,9 +2,9 @@
 
 import os
 
-TARGET_DIR = "cmd/server" # اینجا مسیر پوشه ای که میخواهید کد های ان را جمع اوری کنید
+TARGET_DIR = "internal/config" # اینجا مسیر پوشه ای که میخواهید کد های ان را جمع اوری کنید
 
-OUTPUT_FILE = "merged_server_code.txt" # مشخص کردن نام فایل
+OUTPUT_FILE = "merged_internal-config_code.txt" # مشخص کردن نام فایل
 
 def merge_go_files():
 

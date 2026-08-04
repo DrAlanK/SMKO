@@ -101,7 +101,7 @@ type postSessionValidation struct {
 	ok       bool
 }
 
-func New(cfg config.ServerConfig, log *logger.Logger, codec *security.Codec) *Server {
+func New(cfg config.ServerConfig, log *logger.Logger, codec *security.Codec, usersPath string) *Server {
 	invalidCookieWindow := cfg.InvalidCookieWindow()
 	if invalidCookieWindow <= 0 {
 		invalidCookieWindow = 2 * time.Second
@@ -123,7 +123,7 @@ func New(cfg config.ServerConfig, log *logger.Logger, codec *security.Codec) *Se
 	sessions.maxActiveSessions = cfg.MaxAllowedClientActiveSessions
 	sessions.maxActiveStreams = cfg.MaxAllowedClientActiveStreams
 	
-	confMgr := router.NewConfigManager("/etc/phantomdns/users.json")
+	confMgr := router.NewConfigManager(usersPath)
 	muxer := router.NewTxMuxer()
 
 	return &Server{

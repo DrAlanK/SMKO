@@ -26,7 +26,7 @@ import (
 func waitForExitInput() {
 	stat, _ := os.Stdin.Stat()
 	if (stat.Mode() & os.ModeCharDevice) == 0 {
-		return // در حالت سرویس پس‌زمینه منتظر کیبورد نمان
+		return
 	}
 	_, _ = fmt.Fprint(os.Stderr, "Press Enter to exit...")
 	reader := bufio.NewReader(os.Stdin)
@@ -42,9 +42,8 @@ func main() {
 	logPath := flag.String("log", "", "Path to log file (optional)")
 	versionFlag := flag.Bool("version", false, "Print version and exit")
 	genKeyFlag := flag.Bool("genkey", false, "Generate encryption key and exit")
-	nowaitFlag := flag.Bool("nowait", false, "Do not wait for input on exit (useful for scripting)")
-	
-	// 👈 تعریف فلگ‌های جدید به صورت استاندارد
+	nowaitFlag := flag.Bool("nowait", false, "Do not wait for input on exit")
+
 	usersPath := flag.String("users", "/etc/phantomdns/users.json", "Path to users.json file")
 	manageFlag := flag.Bool("manage", false, "Open interactive user management CLI")
 
@@ -55,14 +54,17 @@ func main() {
 	}
 	flag.Parse()
 
-	// 👈 منطق هوشمند نقطه ورود (Smart Entrypoint)
-	if len(os.Args) == 1 || *manageFlag {
-		stat, _ := os.Stdin.Stat()
-		if (stat.Mode() & os.ModeCharDevice) == 0 {
+	// تشخیص اتصال ترمینال تعاملی (جلوگیری از باگ systemd)
+	isTerminal := false
+	if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) != 0 {
+		isTerminal = true
+	}
+
+	if *manageFlag || (len(os.Args) == 1 && isTerminal) {
+		if !isTerminal {
 			fmt.Println("❌ Error: Interactive menu cannot run in background/daemon mode (no TTY attached).")
 			os.Exit(1)
 		}
-		// ارسال مسیر داینامیک به روتر
 		router.RunInteractiveManager(*usersPath)
 		return
 	}
@@ -135,9 +137,15 @@ func main() {
 	}
 	if *genKeyFlag {
 		if keyInfo.Generated {
-			log.Infof("\U0001F5DD\uFE0F <green>Encryption Key Generated, Path: <cyan>%s</cyan></green>", keyInfo.Path)
+			log.Infof(
+				"\U0001F5DD\uFE0F <green>Encryption Key Generated, Path: <cyan>%s</cyan></green>",
+				keyInfo.Path,
+			)
 		} else {
-			log.Infof("\U0001F5C2 <yellow>Encryption Key Already Exists, Path: <cyan>%s</cyan></yellow>", keyInfo.Path)
+			log.Infof(
+				"\U0001F5C2 <yellow>Encryption Key Already Exists, Path: <cyan>%s</cyan></yellow>",
+				keyInfo.Path,
+			)
 		}
 		return
 	}
@@ -151,36 +159,51 @@ func main() {
 		os.Exit(1)
 	}
 
-	// 👈 مسیر فایل کاربران به سازنده سرور ارسال می‌شود
 	srv := UDPServer.New(cfg, log, codec, *usersPath)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	log.Infof("\U0001F680 <green>Server Configuration Loaded</green>")
+	
 	if len(cfg.Domain) > 0 {
-		log.Infof("\U0001F310 <green>Allowed Domains: <cyan>%s</cyan>, Min Label:<cyan>%d</cyan></green>", strings.Join(cfg.Domain, ", "), cfg.MinVPNLabelLength)
+		log.Infof(
+			"\U0001F310 <green>Allowed Domains: <cyan>%s</cyan>, Min Label:<cyan>%d</cyan></green>",
+			strings.Join(cfg.Domain, ", "),
+			cfg.MinVPNLabelLength,
+		)
 	} else {
-		log.Errorf("\u26A0\uFE0F <yellow>No Allowed Domains Configured!</yellow>")
-		if !*nowaitFlag {
-			waitForExitInput()
-		}
-		os.Exit(1)
+		log.Warnf("⚠️ <yellow>No Allowed Domains Configured! Server is in STANDBY mode until you add domains to config.</yellow>")
 	}
 
-	log.Infof("\U0001F510 <green>Encryption Method: <cyan>%s</cyan> <gray>(id=%d)</gray></green>", keyInfo.MethodName, keyInfo.MethodID)
+	log.Infof(
+		"\U0001F510 <green>Encryption Method: <cyan>%s</cyan> <gray>(id=%d)</gray></green>",
+		keyInfo.MethodName,
+		keyInfo.MethodID,
+	)
 	if cfg.UseExternalSOCKS5 {
 		authMode := "OFF"
 		if cfg.SOCKS5Auth {
 			authMode = "ON"
 		}
-		log.Infof("\U0001F9E6 <green>External SOCKS5 Upstream: <cyan>%s:%d</cyan> <magenta>|</magenta> Auth: <cyan>%s</cyan></green>", cfg.ForwardIP, cfg.ForwardPort, authMode)
+		log.Infof(
+			"\U0001F9E6 <green>External SOCKS5 Upstream: <cyan>%s:%d</cyan> <magenta>|</magenta> Auth: <cyan>%s</cyan></green>",
+			cfg.ForwardIP,
+			cfg.ForwardPort,
+			authMode,
+		)
 	}
 
 	if keyInfo.Generated {
-		log.Warnf("\U0001F5DD\uFE0F <yellow>Encryption Key Generated, Path: <cyan>%s</cyan></yellow>", keyInfo.Path)
+		log.Warnf(
+			"\U0001F5DD\uFE0F <yellow>Encryption Key Generated, Path: <cyan>%s</cyan></yellow>",
+			keyInfo.Path,
+		)
 	} else {
-		log.Infof("\U0001F5C2 <green>Encryption Key Loaded, Path: <cyan>%s</cyan></green>", keyInfo.Path)
+		log.Infof(
+			"\U0001F5C2 <green>Encryption Key Loaded, Path: <cyan>%s</cyan></green>",
+			keyInfo.Path,
+		)
 	}
 
 	log.Infof("\U0001F511 <green>Active Encryption Key: <yellow>%s</yellow></green>", keyInfo.Key)

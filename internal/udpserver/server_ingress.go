@@ -55,10 +55,6 @@ func (s *Server) handlePacket(packet []byte) []byte {
 }
 
 func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacket, decision domainMatcher.Decision) []byte {
-	// ==============================================================================
-	// 🚀 DYNAMIC CODEC INJECTION (PhantomDNS Gatekeeper)
-	// ==============================================================================
-	
 	// ۱. استخراج دامنه پایه برای جستجو در users.json
 	var baseDomain string
 	for _, d := range s.cfg.Domain {
@@ -79,10 +75,17 @@ func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacke
 
 	// ۳. بازگشایی پکت با کلید اختصاصی
 	vpnPacket, err := VpnProto.ParseInflatedFromLabels(decision.Labels, userCodec)
-	// ==============================================================================
-
+	
+	// 👈 این بلوک جدید به ما دقیقاً میگه مشکل چیه!
 	if err != nil {
+		if s.log != nil {
+			s.log.Debugf("🚨 DECRYPTION FAILED! Domain: %s | Error: %v", baseDomain, err)
+		}
 		return s.buildNoDataResponseLiteLogged(packet, parsed, "vpn-proto-parse-failed")
+	}
+
+	if s.log != nil {
+		s.log.Debugf("✅ DECRYPTION SUCCESS! Domain: %s | PacketType: %d", baseDomain, vpnPacket.PacketType)
 	}
 
 	if vpnPacket.PacketType == Enums.PACKET_SESSION_CLOSE {
@@ -109,7 +112,12 @@ func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacke
 	case Enums.PACKET_MTU_DOWN_REQ:
 		return s.handleMTUDownRequest(packet, parsed, decision, vpnPacket)
 	case Enums.PACKET_SESSION_INIT:
-		return s.handleSessionInitRequest(packet, decision, vpnPacket)
+		response := s.handleSessionInitRequest(packet, decision, vpnPacket)
+		// 👈 بررسی خطای احتمالی در مرحله ساخت سشن
+		if response == nil && s.log != nil {
+			s.log.Debugf("🚨 SESSION INIT FAILED for Domain: %s", baseDomain)
+		}
+		return response
 	default:
 		return s.buildNoDataResponseLiteLogged(packet, parsed, fmt.Sprintf("pre-session-unhandled-%s", Enums.PacketTypeName(vpnPacket.PacketType)))
 	}

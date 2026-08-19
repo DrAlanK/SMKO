@@ -1,3 +1,7 @@
+// ============================================================
+// 📁 File: internal/config/server.go
+// ============================================================
+
 // ==============================================================================
 // phantomdns
 // Author: DrAlanK
@@ -115,7 +119,7 @@ func defaultServerConfig() ServerConfig {
 	return ServerConfig{
 		ProtocolType:                      "SOCKS5",
 		UDPHost:                           "0.0.0.0",
-		UDPPort:                           53,
+		UDPPort:                           5353,
 		UDPReaders:                        4,
 		SocketBufferSize:                  8 * 1024 * 1024,
 		MaxConcurrentRequests:             16384,

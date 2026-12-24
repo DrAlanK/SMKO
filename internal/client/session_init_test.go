@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"testing"
 
-	"phantomdns-go/internal/compression"
-	"phantomdns-go/internal/config"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/compression"
+	"smko-go/internal/config"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 func TestNextSessionInitAttemptUsesBalancerSnapshotConnection(t *testing.T) {

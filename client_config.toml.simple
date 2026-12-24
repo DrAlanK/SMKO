@@ -1,5 +1,5 @@
 # ==============================================================================
-# phantomdns Go Client Configuration (Sample)
+# smko Go Client Configuration (Sample)
 # This sample is written for the current Go client implementation.
 # Every key below is read by code or intentionally kept as an active runtime knob.
 # Profile below is biased toward lossy / high-latency links with many resolvers.
@@ -210,7 +210,7 @@ SAVE_MTU_SERVERS_TO_FILE = false
 # Output file naming / formatting.
 # Supported placeholders depend on the logger path:
 # {time}, {IP}, {UP_MTU}, {DOWN_MTU}, {DOWN-MTU}, {CAUSE}, {TIME}
-MTU_SERVERS_FILE_NAME = "phantomdns_success_test_{time}.log"
+MTU_SERVERS_FILE_NAME = "smko_success_test_{time}.log"
 MTU_SERVERS_FILE_FORMAT = "{IP} ({DOMAIN}) - UP: {UP_MTU} DOWN: {DOWN-MTU}"
 MTU_USING_SECTION_SEPARATOR_TEXT = ""
 MTU_REMOVED_SERVER_LOG_FORMAT = "Resolver {IP} ({DOMAIN}) removed at {TIME} due to {CAUSE}"

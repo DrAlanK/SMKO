@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
+	Enums "smko-go/internal/enums"
 )
 
 // MockPacketEnqueuer captures packets sent by ARQ

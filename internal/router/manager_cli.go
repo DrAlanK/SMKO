@@ -16,7 +16,7 @@ func RunInteractiveManager(configPath string) {
 
 	for {
 		fmt.Println("\n=====================================")
-		fmt.Println("🦇 PhantomDNS User Management 🦇")
+		fmt.Println("🦇 SMKO User Management 🦇")
 		fmt.Println("=====================================")
 		fmt.Println("1. Add/Update User")
 		fmt.Println("2. List Users")

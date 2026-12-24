@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	DnsParser "phantomdns-go/internal/dnsparser"
-	domainMatcher "phantomdns-go/internal/domainmatcher"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	DnsParser "smko-go/internal/dnsparser"
+	domainMatcher "smko-go/internal/domainmatcher"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 func (s *Server) handlePacket(packet []byte) []byte {
@@ -64,13 +64,16 @@ func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacke
 		}
 	}
 
-	// ۲. دریافت کلید رمزنگاری اختصاصی کاربر
+	// Use per-domain user codec when configured in users.json; otherwise fall back to server codec.
 	userCodec := s.configManager.GetCodec(baseDomain)
 	if userCodec == nil {
-		if s.log != nil {
-			s.log.Debugf("❌ Drop: No user config found for base domain: %s", baseDomain)
+		if s.configManager.HasRoutes() {
+			if s.log != nil {
+				s.log.Debugf("Drop: no route found in users config for base domain: %s", baseDomain)
+			}
+			return s.buildNoDataResponseLiteLogged(packet, parsed, "unauthorized-user-tunnel")
 		}
-		return s.buildNoDataResponseLiteLogged(packet, parsed, "unauthorized-user-tunnel")
+		userCodec = s.codec
 	}
 
 	// ۳. بازگشایی پکت با کلید اختصاصی

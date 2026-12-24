@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -13,7 +13,7 @@ import (
 )
 
 func TestEncodeLowerBase32UsesOnlyLowerBase32Alphabet(t *testing.T) {
-	encoded := EncodeLowerBase32([]byte("phantomdns-123"))
+	encoded := EncodeLowerBase32([]byte("smko-123"))
 	if encoded == "" {
 		t.Fatal("encoded string must not be empty")
 	}

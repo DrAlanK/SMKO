@@ -19,15 +19,15 @@
         "FileSubtype": "00"
     },
     "StringFileInfo": {
-        "Comments": "phantomdns Client",
+        "Comments": "smko Client",
         "CompanyName": "DrAlanK",
-        "FileDescription": "phantomdns Client",
+        "FileDescription": "smko Client",
         "FileVersion": "1.1.0.0",
-        "InternalName": "phantomdns_Client",
+        "InternalName": "smko_Client",
         "LegalCopyright": "Copyright (c) 2026 DrAlanK",
         "LegalTrademarks": "",
-        "OriginalFilename": "phantomdns_Client.exe",
-        "ProductName": "phantomdns",
+        "OriginalFilename": "smko_Client.exe",
+        "ProductName": "smko",
         "ProductVersion": "1.1.0.0"
     },
     "VarFileInfo": {
@@ -36,5 +36,5 @@
             "CharsetID": "04B0"
         }
     },
-    "IconPath": "../../assets/phantomdns.ico"
+    "IconPath": "../../assets/smko.ico"
 }

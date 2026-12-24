@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/mlq"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/mlq"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 var txPacketPool = sync.Pool{

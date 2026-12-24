@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"phantomdns-go/internal/logger"
+	"smko-go/internal/logger"
 )
 
 type deferredSessionLane struct {

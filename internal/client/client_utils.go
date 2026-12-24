@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (client_utils.go) handles common client utility functions.
 // ==============================================================================
 package client
@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/version"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
+	"smko-go/internal/version"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 // randomBytes generates random bytes using a cryptographically secure PRNG.
@@ -554,8 +554,8 @@ func (c *Client) ShortPrintBanner() {
 	}
 
 	c.log.Infof("============================================================")
-	c.log.Infof("<cyan>GitHub:</cyan> <yellow>https://github.com/DrAlanK/phantomdns</yellow>")
-	c.log.Infof("<cyan>Telegram:</cyan> <yellow>@phantomdns</yellow>")
+	c.log.Infof("<cyan>GitHub:</cyan> <yellow>https://github.com/DrAlanK/SMKO</yellow>")
+	c.log.Infof("<cyan>Telegram:</cyan> <yellow>@smko</yellow>")
 	c.log.Infof("<cyan>Build Version:</cyan> <yellow>%s</yellow>", version.GetVersion())
 	c.log.Infof("============================================================")
 }

@@ -1,11 +1,11 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
 
-module phantomdns-go
+module smko-go
 
 go 1.25.0
 

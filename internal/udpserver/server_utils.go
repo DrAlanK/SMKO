@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -11,10 +11,10 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"phantomdns-go/internal/compression"
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
+	"smko-go/internal/compression"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
 )
 
 func (s *Server) debugLoggingEnabled() bool {

@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,12 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	"phantomdns-go/internal/compression"
-	DnsParser "phantomdns-go/internal/dnsparser"
-	domainMatcher "phantomdns-go/internal/domainmatcher"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	"smko-go/internal/compression"
+	DnsParser "smko-go/internal/dnsparser"
+	domainMatcher "smko-go/internal/domainmatcher"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 // ==============================================================================

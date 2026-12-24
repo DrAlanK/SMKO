@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	"phantomdns-go/internal/config"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	"smko-go/internal/config"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 func buildTCPTestClient() *Client {

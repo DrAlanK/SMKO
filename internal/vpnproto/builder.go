@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -7,7 +7,7 @@
 
 package vpnproto
 
-import "phantomdns-go/internal/security"
+import "smko-go/internal/security"
 
 type BuildOptions struct {
 	SessionID       uint8

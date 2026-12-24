@@ -6,7 +6,7 @@ cd "${SCRIPT_DIR}"
 
 # ===== Prompt for IMAGE_NAME =====
 if [[ -z "${IMAGE_NAME:-}" ]]; then
-  IMAGE_NAME="DrAlanK/phantomdns"
+  IMAGE_NAME="DrAlanK/smko"
 fi
 
 if [[ -z "${IMAGE_NAME}" ]]; then

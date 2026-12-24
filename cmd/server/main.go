@@ -14,13 +14,13 @@ import (
 	"strings"
 	"syscall"
 
-	"phantomdns-go/internal/config"
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/router"
-	"phantomdns-go/internal/runtimepath"
-	"phantomdns-go/internal/security"
-	UDPServer "phantomdns-go/internal/udpserver"
-	"phantomdns-go/internal/version"
+	"smko-go/internal/config"
+	"smko-go/internal/logger"
+	"smko-go/internal/router"
+	"smko-go/internal/runtimepath"
+	"smko-go/internal/security"
+	UDPServer "smko-go/internal/udpserver"
+	"smko-go/internal/version"
 )
 
 func waitForExitInput() {
@@ -35,16 +35,19 @@ func waitForExitInput() {
 
 func main() {
 	configPath := flag.String("config", "server_config.toml", "Path to server configuration file")
+	flag.StringVar(configPath, "c", "server_config.toml", "Alias for -config")
 	jsonPath := flag.String("json", "", "Path to server JSON configuration file")
 	jsonPathShort := flag.String("j", "", "Alias for -json")
 	jsonBase64 := flag.String("json_base64", "", "Load server JSON configuration from base64")
 	jsonBase64Alias := flag.String("json-base64", "", "Alias for -json_base64")
 	logPath := flag.String("log", "", "Path to log file (optional)")
+	flag.StringVar(logPath, "l", "", "Alias for -log")
 	versionFlag := flag.Bool("version", false, "Print version and exit")
+	flag.BoolVar(versionFlag, "v", false, "Alias for -version")
 	genKeyFlag := flag.Bool("genkey", false, "Generate encryption key and exit")
 	nowaitFlag := flag.Bool("nowait", false, "Do not wait for input on exit")
 
-	usersPath := flag.String("users", "/etc/phantomdns/users.json", "Path to users.json file")
+	usersPath := flag.String("users", "", "Optional path to multi-user users.json file")
 	manageFlag := flag.Bool("manage", false, "Open interactive user management CLI")
 
 	configFlags, err := config.NewServerConfigFlagBinder(flag.CommandLine)
@@ -70,7 +73,7 @@ func main() {
 	}
 
 	if *versionFlag {
-		fmt.Printf("phantomdns Server Version: %s\n", version.GetVersion())
+		fmt.Printf("smko Server Version: %s\n", version.GetVersion())
 		return
 	}
 
@@ -114,18 +117,18 @@ func main() {
 
 	var log *logger.Logger
 	if *logPath != "" {
-		log = logger.NewWithFile("phantomdns Server", cfg.LogLevel, *logPath)
+		log = logger.NewWithFile("smko Server", cfg.LogLevel, *logPath)
 	} else {
-		log = logger.New("phantomdns Server", cfg.LogLevel)
+		log = logger.New("smko Server", cfg.LogLevel)
 	}
 
 	log.Infof("============================================================")
-	log.Infof("<cyan>GitHub:</cyan> <yellow>https://github.com/DrAlanK/phantomdns</yellow>")
-	log.Infof("<cyan>Telegram:</cyan> <yellow>@phantomdns</yellow>")
+	log.Infof("<cyan>GitHub:</cyan> <yellow>https://github.com/DrAlanK/SMKO</yellow>")
+	log.Infof("<cyan>Telegram:</cyan> <yellow>@smko</yellow>")
 	log.Infof("<cyan>Build Version:</cyan> <yellow>%s</yellow>", version.GetVersion())
 	log.Infof("============================================================")
 
-	log.Infof("\U0001F680 <magenta>phantomdns Server starting ...</magenta>")
+	log.Infof("\U0001F680 <magenta>smko Server starting ...</magenta>")
 
 	keyInfo, err := security.EnsureServerEncryptionKey(cfg)
 	if err != nil {
@@ -173,7 +176,11 @@ func main() {
 			cfg.MinVPNLabelLength,
 		)
 	} else {
-		log.Warnf("⚠️ <yellow>No Allowed Domains Configured! Server is in STANDBY mode until you add domains to config.</yellow>")
+		log.Errorf("⚠️ <red>No Allowed Domains Configured! Add DOMAIN entries to server_config.toml.</red>")
+		if !*nowaitFlag {
+			waitForExitInput()
+		}
+		os.Exit(1)
 	}
 
 	log.Infof(

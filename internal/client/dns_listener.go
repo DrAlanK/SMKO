@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	dnsCache "phantomdns-go/internal/dnscache"
-	dnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/netutil"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	dnsCache "smko-go/internal/dnscache"
+	dnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/netutil"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 type dnsFragmentKey struct {

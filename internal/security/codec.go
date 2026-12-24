@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -21,8 +21,8 @@ import (
 	"golang.org/x/crypto/chacha20"
 	"golang.org/x/crypto/curve25519" // 🚀 اضافه شده برای هندشیک کلید عمومی نامتقارن
 
-	baseCodec "phantomdns-go/internal/basecodec"
-	"phantomdns-go/internal/config"
+	baseCodec "smko-go/internal/basecodec"
+	"smko-go/internal/config"
 )
 
 var (

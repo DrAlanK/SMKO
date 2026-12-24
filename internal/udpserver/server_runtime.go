@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -9,53 +9,38 @@ package udpserver
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
-	"strings"
-	"syscall"
 	"time"
 
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/router"
+	"smko-go/internal/logger"
 )
 
 func (s *Server) configureSocketBuffers(conn *net.UDPConn) {
-	// تنظیم بافر روی ۸ مگابایت (8 * 1024 * 1024)
-	const turboBufferSize = 8388608
-
-	// ۱. تنظیم از طریق استاندارد Go
-	if err := conn.SetReadBuffer(turboBufferSize); err != nil {
+	bufSize := s.cfg.SocketBufferSize
+	if bufSize <= 0 {
+		bufSize = 4 * 1024 * 1024
+	}
+	if err := conn.SetReadBuffer(bufSize); err != nil {
 		s.log.Warnf("\U0001F4E1 <yellow>UDP Read Buffer Setup Failed, <cyan>%v</cyan></yellow>", err)
 	}
-	if err := conn.SetWriteBuffer(turboBufferSize); err != nil {
+	if err := conn.SetWriteBuffer(bufSize); err != nil {
 		s.log.Warnf("\U0001F4E1 <yellow>UDP Write Buffer Setup Failed, <cyan>%v</cyan></yellow>", err)
-	}
-
-	// ۲. 🚀 تزریق مستقیم به هسته لینوکس (Syscall Force)
-	rawConn, err := conn.SyscallConn()
-	if err == nil {
-		err = rawConn.Control(func(fd uintptr) {
-			// فورس کردن بافر دریافت
-			if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF, turboBufferSize); err != nil {
-				s.log.Warnf("اخطار: فورس بافر دریافت لینوکس شکست خورد: %v", err)
-			}
-			// فورس کردن بافر ارسال
-			if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_SNDBUF, turboBufferSize); err != nil {
-				s.log.Warnf("اخطار: فورس بافر ارسال لینوکس شکست خورد: %v", err)
-			}
-		})
-		
-		if err == nil {
-			s.log.Infof("\U0001F680 <green>Socket Buffers Forced to 8MB via Syscall (Turbo Mode Active)</green>")
-		}
 	}
 }
 
 func (s *Server) openUDPListeners() ([]*net.UDPConn, error) {
+	var ip net.IP
+	if s.cfg.UDPHost != "" {
+		ip = net.ParseIP(s.cfg.UDPHost)
+		if ip == nil {
+			return nil, fmt.Errorf("invalid UDP_HOST %q: must be an unbracketed IP literal", s.cfg.UDPHost)
+		}
+	}
 	addr := &net.UDPAddr{
-		IP:   net.ParseIP(s.cfg.UDPHost),
+		IP:   ip,
 		Port: s.cfg.UDPPort,
 	}
 	desired := s.cfg.EffectiveUDPReaders()
@@ -244,58 +229,8 @@ func (s *Server) dnsWorker(ctx context.Context, conn *net.UDPConn, reqCh <-chan 
 			}
 
 			packetData := req.buf[:req.size]
-
-			// ==============================================================================
-			// 🚀 THE GATEKEEPER (PhantomDNS Router Injection)
-			// ==============================================================================
-			fullDomain := router.ExtractDomain(packetData)
-			if fullDomain == "" {
-				s.packetPool.Put(req.buf)
-				continue
-			}
-
-			// استخراج دامنه پایه (چون کلاینت دیتای رمزنگاری شده رو به صورت ساب‌دامین می‌فرسته)
-			var baseDomain string
-			for _, d := range s.cfg.Domain {
-				if fullDomain == d || strings.HasSuffix(fullDomain, "."+d) {
-					baseDomain = d
-					break
-				}
-			}
-
-			if baseDomain == "" {
-				s.packetPool.Put(req.buf)
-				continue
-			}
-
-			// بررسی وجود کاربر در users.json بر اساس دامنه پایه
-			_, exists := s.configManager.GetRoute(baseDomain)
-			if !exists {
-				s.packetPool.Put(req.buf)
-				continue
-			}
-
-			serverTxID, allocated := s.txMuxer.Allocate(packetData, req.addr, baseDomain)
-			if !allocated {
-				s.log.Warnf("ظرفیت TXID برای کاربر %s پر شده است", baseDomain)
-				s.packetPool.Put(req.buf)
-				continue
-			}
-
-			binary.BigEndian.PutUint16(packetData[:2], serverTxID)
-			// ==============================================================================
-
 			response := s.safeHandlePacket(packetData)
-			
 			if len(response) != 0 {
-				// ==============================================================================
-				// 🚀 TXID RESTORE
-				// ==============================================================================
-				_, restored := s.txMuxer.Restore(serverTxID, response)
-				if !restored {
-					s.log.Debugf("پاسخ سرور برای آیدی %d تایم‌اوت شده یا پیدا نشد", serverTxID)
-				}
-				// ==============================================================================
 
 				writeConn := conn
 				if req.conn != nil {

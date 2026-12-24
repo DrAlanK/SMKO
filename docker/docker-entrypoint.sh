@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/phantomdns}"
+APP_DIR="${APP_DIR:-/opt/smko}"
 DATA_DIR="${DATA_DIR:-/data}"
 CONFIG_FILE="${CONFIG_FILE:-server_config.toml}"
 KEY_FILE="${KEY_FILE:-encrypt_key.txt}"
-BIN="${APP_DIR}/phantomdns"
-SAMPLE_URL="https://raw.githubusercontent.com/DrAlanK/phantomdns/main/server_config.toml.simple"
+BIN="${APP_DIR}/smko"
+SAMPLE_URL="https://raw.githubusercontent.com/DrAlanK/smko/main/server_config.toml.simple"
 
 mkdir -p "${APP_DIR}" "${DATA_DIR}"
 cd "${APP_DIR}"

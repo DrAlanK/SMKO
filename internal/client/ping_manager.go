@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
+	Enums "smko-go/internal/enums"
 )
 
 type PingManager struct {

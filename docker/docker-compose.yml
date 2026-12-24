@@ -1,6 +1,6 @@
 services:
-  phantomdns:
-    image: ghcr.io/DrAlanK/phantomdns:latest
+  smko:
+    image: ghcr.io/DrAlanK/smko:latest
     restart: unless-stopped
     environment:
       - DOMAIN=v.example.com

@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -12,9 +12,9 @@ import (
 	"net"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 var errLateStreamResult = errors.New("late stream result for closed or terminal local stream")

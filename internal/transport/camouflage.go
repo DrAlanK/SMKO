@@ -154,13 +154,14 @@ func (rt *utlsRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 
 	rt.innerLock.Lock()
 	if rt.inner == nil {
-		rt.inner, _ = makeRoundTripper(req, rt.config, rt.clientHelloID)
+		inner, err := makeRoundTripper(req, rt.config, rt.clientHelloID)
+		if err != nil {
+			rt.innerLock.Unlock()
+			return nil, fmt.Errorf("failed to initialize uTLS roundtripper: %w", err)
+		}
+		rt.inner = inner
 	}
 	rt.innerLock.Unlock()
-
-	if rt.inner == nil {
-		return nil, fmt.Errorf("failed to initialize uTLS roundtripper")
-	}
 	return rt.inner.RoundTrip(req)
 }
 

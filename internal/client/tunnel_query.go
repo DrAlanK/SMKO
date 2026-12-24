@@ -1,18 +1,18 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (tunnel_query.go) handles the construction of DNS tunnel queries.
 // ==============================================================================
 package client
 
 import (
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 type preparedTunnelDomain struct {

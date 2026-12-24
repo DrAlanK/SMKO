@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -16,10 +16,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	baseCodec "phantomdns-go/internal/basecodec"
-	"phantomdns-go/internal/compression"
-	Enums "phantomdns-go/internal/enums"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	baseCodec "smko-go/internal/basecodec"
+	"smko-go/internal/compression"
+	Enums "smko-go/internal/enums"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 var (
@@ -273,18 +273,28 @@ func BuildVPNResponsePacket(questionPacket []byte, answerName string, packet Vpn
 	// بر اساس نوع رکورد درخواست شده از سمت کلاینت (QType)، دیتای رمزنگاری شده را در رکورد متناظر قرار می‌دهیم
 	switch requestedRecordType {
 	case Enums.DNS_RECORD_TYPE_A:
-		return buildMultiRRResponsePacket(questionPacket, answerName, EncodeRDataA(rawFrame), requestedRecordType)
-	
+		chunks, err := EncodeRDataA(rawFrame)
+		if err != nil {
+			return nil, err
+		}
+		return buildMultiRRResponsePacket(questionPacket, answerName, chunks, requestedRecordType)
+
 	case Enums.DNS_RECORD_TYPE_AAAA:
-		return buildMultiRRResponsePacket(questionPacket, answerName, EncodeRDataAAAA(rawFrame), requestedRecordType)
-		
+		chunks, err := EncodeRDataAAAA(rawFrame)
+		if err != nil {
+			return nil, err
+		}
+		return buildMultiRRResponsePacket(questionPacket, answerName, chunks, requestedRecordType)
+
 	case Enums.DNS_RECORD_TYPE_CNAME:
 		cnameData, err := EncodeRDataCNAME(rawFrame, answerName)
 		if err != nil {
 			return nil, err
 		}
-		// CNAME string -> bytes
-		cnameBytes, _ := encodeDNSNameStrict(cnameData)
+		cnameBytes, err := encodeDNSNameStrict(cnameData)
+		if err != nil {
+			return nil, err
+		}
 		return buildSingleTXTResponsePacket(questionPacket, answerName, cnameBytes, requestedRecordType)
 		
 	case Enums.DNS_RECORD_TYPE_SRV:

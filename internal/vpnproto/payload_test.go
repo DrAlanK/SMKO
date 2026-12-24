@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -11,8 +11,8 @@ import (
 	"bytes"
 	"testing"
 
-	"phantomdns-go/internal/compression"
-	Enums "phantomdns-go/internal/enums"
+	"smko-go/internal/compression"
+	Enums "smko-go/internal/enums"
 )
 
 func TestPreparePayloadCompressesSupportedPacket(t *testing.T) {

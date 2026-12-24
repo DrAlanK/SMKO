@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -10,7 +10,7 @@ package basecodec
 import "testing"
 
 func TestEncodeLowerBase36UsesOnlyLowerAlphaNumeric(t *testing.T) {
-	encoded := EncodeLowerBase36([]byte("phantomdns-123"))
+	encoded := EncodeLowerBase36([]byte("smko-123"))
 	if encoded == "" {
 		t.Fatal("encoded string must not be empty")
 	}

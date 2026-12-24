@@ -1,5 +1,5 @@
 # ==============================================================================
-# phantomdns Go Server Configuration (Sample)
+# smko Go Server Configuration (Sample)
 # This sample is written for the current Go server implementation.
 # Comments below describe the real Go code paths, not the legacy Python server.
 # ==============================================================================

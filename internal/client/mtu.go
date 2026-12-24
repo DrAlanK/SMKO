@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (mtu.go) handles MTU discovery and probing.
 // ==============================================================================
 package client
@@ -19,10 +19,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 var ErrNoValidConnections = errors.New("no valid connections after mtu testing")

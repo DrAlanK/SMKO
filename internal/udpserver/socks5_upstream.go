@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
 )
 
 type upstreamSOCKS5Error struct {

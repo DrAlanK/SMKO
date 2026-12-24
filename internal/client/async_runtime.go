@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (async_runtime.go) handles async parallel background workers.
 // ==============================================================================
 package client
@@ -16,11 +16,11 @@ import (
 	"net"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	"phantomdns-go/internal/client/handlers"
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	fragmentStore "phantomdns-go/internal/fragmentstore"
+	"smko-go/internal/arq"
+	"smko-go/internal/client/handlers"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	fragmentStore "smko-go/internal/fragmentstore"
 )
 
 const clientRXDropLogInterval = 2 * time.Second

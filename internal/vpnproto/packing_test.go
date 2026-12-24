@@ -3,7 +3,7 @@ package vpnproto
 import (
 	"testing"
 
-	Enums "phantomdns-go/internal/enums"
+	Enums "smko-go/internal/enums"
 )
 
 func TestIsPackableControlPacketIncludesSmallSocksResults(t *testing.T) {

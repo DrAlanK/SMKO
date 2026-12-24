@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -13,7 +13,7 @@ import (
 )
 
 func TestRawBase64RoundTrip(t *testing.T) {
-	original := []byte("phantomdns-response-payload-1234+/")
+	original := []byte("smko-response-payload-1234+/")
 	encoded := EncodeRawBase64(original)
 	decoded, err := DecodeRawBase64(encoded)
 	if err != nil {

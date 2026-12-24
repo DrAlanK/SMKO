@@ -3,8 +3,8 @@ package client
 import (
 	"testing"
 
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/mlq"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/mlq"
 )
 
 func TestStreamZeroAllowsMultipleQueuedPingsWithDifferentSequence(t *testing.T) {

@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (balancer.go) handles connection balancing strategies.
 // ==============================================================================
 package client
@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
 )
 
 const (

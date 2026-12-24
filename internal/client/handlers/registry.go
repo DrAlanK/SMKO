@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -9,9 +9,9 @@ package handlers
 
 import (
 	"fmt"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
+	VpnProto "smko-go/internal/vpnproto"
 	"net"
 )
 

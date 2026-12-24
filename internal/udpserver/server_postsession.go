@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -11,11 +11,11 @@ import (
 	"context"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
-	SocksProto "phantomdns-go/internal/socksproto"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
+	SocksProto "smko-go/internal/socksproto"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 type deferredDispatchResult uint8
@@ -47,8 +47,7 @@ func (s *Server) handlePostSessionPacket(vpnPacket VpnProto.Packet, sessionRecor
 func (s *Server) dispatchPostSessionPacket(vpnPacket VpnProto.Packet, sessionRecord *sessionRuntimeView) bool {
 	switch vpnPacket.PacketType {
 	case Enums.PACKET_PING:
-		// 🚀 ACTIVE CHAFFING: ارسال پینگ به هندلر جدید برای تولید پونگِ فیک
-		return s.handlePingRequest(vpnPacket)
+		return true
 	case Enums.PACKET_STREAM_DATA, Enums.PACKET_STREAM_RESEND:
 		return s.handleStreamDataRequest(vpnPacket)
 	case Enums.PACKET_STREAM_DATA_NACK:

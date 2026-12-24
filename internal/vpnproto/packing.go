@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -8,7 +8,7 @@
 package vpnproto
 
 import (
-	Enums "phantomdns-go/internal/enums"
+	Enums "smko-go/internal/enums"
 	"strconv"
 	"strings"
 )

@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
-	SocksProto "phantomdns-go/internal/socksproto"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	Enums "smko-go/internal/enums"
+	SocksProto "smko-go/internal/socksproto"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 const maxDeferredConnectAttemptTimeout = 15 * time.Second

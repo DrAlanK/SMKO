@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -16,14 +16,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"phantomdns-go/internal/config"
-	dnsCache "phantomdns-go/internal/dnscache"
-	domainMatcher "phantomdns-go/internal/domainmatcher"
-	fragmentStore "phantomdns-go/internal/fragmentstore"
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/router"
-	"phantomdns-go/internal/security"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/config"
+	dnsCache "smko-go/internal/dnscache"
+	domainMatcher "smko-go/internal/domainmatcher"
+	fragmentStore "smko-go/internal/fragmentstore"
+	"smko-go/internal/logger"
+	"smko-go/internal/router"
+	"smko-go/internal/security"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 const (
@@ -123,7 +123,7 @@ func New(cfg config.ServerConfig, log *logger.Logger, codec *security.Codec, use
 	sessions.maxActiveSessions = cfg.MaxAllowedClientActiveSessions
 	sessions.maxActiveStreams = cfg.MaxAllowedClientActiveStreams
 	
-	confMgr := router.NewConfigManager(usersPath)
+	confMgr := router.NewConfigManager(usersPath, cfg.DataEncryptionMethod)
 	muxer := router.NewTxMuxer()
 
 	return &Server{

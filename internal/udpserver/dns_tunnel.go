@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"phantomdns-go/internal/dnscache"
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/inflight"
+	"smko-go/internal/dnscache"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/inflight"
 )
 
 var ErrInvalidDNSUpstream = errors.New("invalid dns upstream")

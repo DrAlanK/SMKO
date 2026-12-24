@@ -80,8 +80,8 @@ func TestParseClientCLIArgsAcceptsJSONBase64Mode(t *testing.T) {
 }
 
 func TestParseClientCLIArgsIgnoresExecutableInjectedAsPositionalConfig(t *testing.T) {
-	withClientTestArgs(t, []string{"/data/data/com.termux/files/home/MasterDNS/phantomdns_Client_Termux_ARM64"}, func() {
-		opts, overrides, err := parseClientCLIArgs([]string{"/data/data/com.termux/files/home/MasterDNS/phantomdns_Client_Termux_ARM64"}, &bytes.Buffer{})
+	withClientTestArgs(t, []string{"/data/data/com.termux/files/home/MasterDNS/smko_Client_Termux_ARM64"}, func() {
+		opts, overrides, err := parseClientCLIArgs([]string{"/data/data/com.termux/files/home/MasterDNS/smko_Client_Termux_ARM64"}, &bytes.Buffer{})
 		if err != nil {
 			t.Fatalf("parseClientCLIArgs returned error: %v", err)
 		}

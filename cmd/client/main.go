@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -21,11 +21,11 @@ import (
 	"strings"
 	"syscall"
 
-	"phantomdns-go/internal/client"
-	"phantomdns-go/internal/config"
-	"phantomdns-go/internal/runtimepath"
-	"phantomdns-go/internal/transport"
-	"phantomdns-go/internal/version"
+	"smko-go/internal/client"
+	"smko-go/internal/config"
+	"smko-go/internal/runtimepath"
+	"smko-go/internal/transport"
+	"smko-go/internal/version"
 )
 
 func SetupTransport(dohURL, utlsFingerprint string) net.PacketConn {
@@ -97,10 +97,10 @@ func waitForExitInput() {
 func printClientUsage(fs *flag.FlagSet) {
 	bin := filepath.Base(os.Args[0])
 	if bin == "" || bin == "." || strings.Contains(bin, "go-build") || strings.HasPrefix(bin, "main") {
-		bin = "phantomdns-client"
+		bin = "smko-client"
 	}
 
-	fmt.Fprintf(fs.Output(), "phantomdns Client - A high-performance DNS-based VPN Tunnel\n\n")
+	fmt.Fprintf(fs.Output(), "smko Client - A high-performance DNS-based VPN Tunnel\n\n")
 	fmt.Fprintf(fs.Output(), "Usage:\n")
 	fmt.Fprintf(fs.Output(), "  %s [flags]\n\n", bin)
 	fmt.Fprintf(fs.Output(), "Examples:\n")
@@ -125,7 +125,7 @@ type clientCLIOptions struct {
 }
 
 func newClientFlagSet(output io.Writer) (*flag.FlagSet, *clientCLIOptions, *config.ClientConfigFlagBinder, error) {
-	fs := flag.NewFlagSet("phantomdns-client", flag.ContinueOnError)
+	fs := flag.NewFlagSet("smko-client", flag.ContinueOnError)
 	fs.SetOutput(output)
 
 	opts := &clientCLIOptions{}
@@ -237,7 +237,7 @@ func main() {
 	}
 
 	if opts.showVersion {
-		fmt.Printf("phantomdns Client Version: %s\n", version.GetVersion())
+		fmt.Printf("smko Client Version: %s\n", version.GetVersion())
 		return
 	}
 
@@ -270,7 +270,7 @@ func main() {
 
 	log := app.Log()
 	if log != nil {
-		log.Infof("🚀 <green>phantomdns Client Started</green>")
+		log.Infof("🚀 <green>smko Client Started</green>")
 		log.Infof("📄 <green>Configuration loaded from: <cyan>%s</cyan></green>", resolvedConfigPath)
 		log.Infof("🗂  <green>Connection Catalog: <cyan>%d</cyan> domain-resolver pairs</green>", app.Balancer().TotalCount())
 	}

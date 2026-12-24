@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,7 +14,7 @@ import (
 
 func TestCodecRoundTrip(t *testing.T) {
 	methods := []int{0, 1, 2, 3, 4, 5}
-	plaintext := []byte("phantomdns-roundtrip-test")
+	plaintext := []byte("smko-roundtrip-test")
 	rawKey := "0123456789abcdef0123456789abcdef"
 
 	for _, method := range methods {

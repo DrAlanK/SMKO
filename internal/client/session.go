@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (session.go) handles session states and initialization requests.
 // ==============================================================================
 package client
@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"phantomdns-go/internal/compression"
-	Enums "phantomdns-go/internal/enums"
-	fragmentStore "phantomdns-go/internal/fragmentstore"
-	"phantomdns-go/internal/mlq"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/compression"
+	Enums "smko-go/internal/enums"
+	fragmentStore "smko-go/internal/fragmentstore"
+	"smko-go/internal/mlq"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 var (
@@ -71,6 +71,8 @@ func (c *Client) initializeSessionRequest() error {
 		return ErrSessionInitFailed
 	}
 
+	base64Reply := initPayload[0] == mtuProbeBase64Reply
+
 	// Intra-Resolver Racing: Send 3 parallel requests to the same selected resolver.
 	// We staggered each attempt by 100ms.
 	const racingCount = 3
@@ -96,7 +98,7 @@ func (c *Client) initializeSessionRequest() error {
 		}
 
 		go func() {
-			packet, err := c.exchangeDNSOverConnection(conn, query, c.mtuTestTimeout*3)
+			packet, err := c.exchangeDNSOverConnection(conn, query, base64Reply, c.mtuTestTimeout*3)
 			select {
 			case resChan <- result{err: err, packet: packet}:
 			case <-ctx.Done():

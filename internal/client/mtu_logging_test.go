@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/config"
+	"smko-go/internal/config"
 )
 
 func TestFormatMTULogLineSupportsDomainPlaceholder(t *testing.T) {

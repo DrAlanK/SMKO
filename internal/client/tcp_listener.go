@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"phantomdns-go/internal/netutil"
+	"smko-go/internal/netutil"
 )
 
 type TCPListener struct {

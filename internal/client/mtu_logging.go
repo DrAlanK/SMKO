@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (mtu_logging.go) handles logging for MTU testing.
 // ==============================================================================
 package client
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"phantomdns-go/internal/logger"
+	"smko-go/internal/logger"
 )
 
 const (
@@ -176,7 +176,7 @@ func (c *Client) resolveMTUSuccessOutputPath() string {
 		ts := c.now().Format("20060102_150405")
 		baseName := strings.TrimSpace(strings.ReplaceAll(rawName, "{time}", ""))
 		if baseName == "" {
-			baseName = "phantomdns_success_test"
+			baseName = "smko_success_test"
 		}
 		ext := filepath.Ext(baseName)
 		root := strings.TrimSuffix(baseName, ext)

@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	Enums "phantomdns-go/internal/enums"
+	Enums "smko-go/internal/enums"
 )
 
 // StreamState mirrors Python's Stream_State enum

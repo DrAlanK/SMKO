@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -20,7 +20,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"phantomdns-go/internal/compression"
+	"smko-go/internal/compression"
 )
 
 type ClientConfig struct {
@@ -191,7 +191,7 @@ func defaultClientConfig() ClientConfig {
 		SessionInitBusyRetryIntervalSeconds:   60.0,
 		SessionInitRacingCount:                3,
 		SaveMTUServersToFile:                  false,
-		MTUServersFileName:                    "phantomdns_success_test_{time}.log",
+		MTUServersFileName:                    "smko_success_test_{time}.log",
 		MTUServersFileFormat:                  "{IP} ({DOMAIN}) - UP: {UP_MTU} DOWN: {DOWN-MTU}",
 		MTUUsingSeparatorText:                 "",
 		MTURemovedServerLogFormat:             "Resolver {IP} ({DOMAIN}) removed at {TIME} due to {CAUSE}",

@@ -1,3 +1,8 @@
+// ==============================================================================
+// SMKO Hybrid DNS Transport
+// RFC 1035-compliant Multi-RR (A/AAAA/CNAME/SRV) Record Codecs
+// ==============================================================================
+
 package dnsparser
 
 import (
@@ -7,138 +12,127 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"smko-go/internal/smko"
 )
 
-var b32Encoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+var b32Encoding = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
 
-// ==============================================================================
-// 1. IP-Based Steganography (A & AAAA Records)
-// ==============================================================================
+// EncodeRDataA packs payload bytes into sequence-tagged 4-byte IPv4 RDATA chunks.
+// Sequence tagging prevents DNS round-robin reordering from corrupting payloads.
+func EncodeRDataA(p []byte) ([][]byte, error) { return smko.EncodeMultiRR(p, 4) }
 
-func encodeRDataMultiRR(p []byte, chunkSize int) [][]byte {
-	buf := make([]byte, 2+len(p))
-	binary.BigEndian.PutUint16(buf, uint16(len(p)))
-	copy(buf[2:], p)
-	var chunks [][]byte
-	for len(buf) > 0 {
-		chunkSizeActual := chunkSize
-		if len(buf) < chunkSize {
-			chunkSizeActual = len(buf)
-		}
-		chunk := make([]byte, chunkSize) // zero-padded automatically
-		copy(chunk, buf[:chunkSizeActual])
-		buf = buf[chunkSizeActual:]
-		chunks = append(chunks, chunk)
-	}
-	return chunks
-}
+// DecodeRDataA reassembles sequence-tagged IPv4 RDATA chunks in order.
+func DecodeRDataA(chunks [][]byte) ([]byte, error) { return smko.DecodeMultiRR(chunks) }
 
-func decodeRDataMultiRR(chunks [][]byte) ([]byte, error) {
-	var buf bytes.Buffer
-	for _, chunk := range chunks {
-		buf.Write(chunk)
-	}
-	data := buf.Bytes()
-	if len(data) < 2 {
-		return nil, io.ErrUnexpectedEOF
-	}
-	n := int(binary.BigEndian.Uint16(data))
-	data = data[2:]
-	if len(data) < n {
-		return nil, io.ErrUnexpectedEOF
-	}
-	return data[:n], nil
-}
+// EncodeRDataAAAA packs payload bytes into sequence-tagged 16-byte IPv6 RDATA chunks.
+func EncodeRDataAAAA(p []byte) ([][]byte, error) { return smko.EncodeMultiRR(p, 16) }
 
-// EncodeRDataA دیتا را به مجموعه‌ای از آی‌پی‌های 4 بایتی فیک تبدیل می‌کند
-func EncodeRDataA(p []byte) [][]byte { return encodeRDataMultiRR(p, 4) }
-
-// DecodeRDataA دیتای مخفی شده در آی‌پی‌های IPv4 را بازسازی می‌کند
-func DecodeRDataA(chunks [][]byte) ([]byte, error) { return decodeRDataMultiRR(chunks) }
-
-// EncodeRDataAAAA دیتا را به مجموعه‌ای از آی‌پی‌های 16 بایتی فیک تبدیل می‌کند
-func EncodeRDataAAAA(p []byte) [][]byte { return encodeRDataMultiRR(p, 16) }
-
-// DecodeRDataAAAA دیتای مخفی شده در آی‌پی‌های IPv6 را بازسازی می‌کند
-func DecodeRDataAAAA(chunks [][]byte) ([]byte, error) { return decodeRDataMultiRR(chunks) }
-
-// ==============================================================================
-// 2. Domain-Based Steganography (CNAME, MX, SRV Records)
-// ==============================================================================
+// DecodeRDataAAAA reassembles sequence-tagged IPv6 RDATA chunks in order.
+func DecodeRDataAAAA(chunks [][]byte) ([]byte, error) { return smko.DecodeMultiRR(chunks) }
 
 func encodePayloadAsName(p []byte, baseDomain string) (string, error) {
-	const labelLen = 63
-
-	encoded := make([]byte, b32Encoding.EncodedLen(len(p)))
-	b32Encoding.Encode(encoded, p)
-	encoded = bytes.ToLower(encoded)
-
+	base := strings.Trim(strings.ToLower(baseDomain), ".")
+	if base == "" {
+		return "", fmt.Errorf("smko: empty base domain")
+	}
+	encoded := b32Encoding.EncodeToString(p)
 	var labels []string
-	for len(encoded) > labelLen {
-		labels = append(labels, string(encoded[:labelLen]))
-		encoded = encoded[labelLen:]
+	for len(encoded) > smko.MaxDNSLabelLen {
+		labels = append(labels, encoded[:smko.MaxDNSLabelLen])
+		encoded = encoded[smko.MaxDNSLabelLen:]
 	}
 	if len(encoded) > 0 {
-		labels = append(labels, string(encoded))
+		labels = append(labels, encoded)
 	}
-	
-
-	fullDomain := fmt.Sprintf("%s.%s", bytes.Join(bytes.Split([]byte(strings.Join(labels, ".")), []byte("")), []byte("")), baseDomain)
+	labels = append(labels, base)
+	fullDomain := strings.Join(labels, ".")
+	if len(fullDomain) > smko.MaxDNSNameLen {
+		return "", fmt.Errorf("smko: encoded dns name exceeds RFC 1035 limit (%d > %d)", len(fullDomain), smko.MaxDNSNameLen)
+	}
 	return fullDomain, nil
 }
 
+// EncodeRDataCNAME encodes payload bytes as an RFC 1035-compliant domain name string.
 func EncodeRDataCNAME(p []byte, baseDomain string) (string, error) {
 	return encodePayloadAsName(p, baseDomain)
 }
 
+// EncodeRDataSRV encodes payload bytes as valid RFC 1035 SRV wire RDATA:
+// [priority:u16][weight:u16][port:u16][length-prefixed DNS target wire name].
 func EncodeRDataSRV(p []byte, baseDomain string) ([]byte, error) {
 	nameStr, err := encodePayloadAsName(p, baseDomain)
 	if err != nil {
 		return nil, err
 	}
-	rdata := make([]byte, 6+len(nameStr)+1) 
-	copy(rdata[6:], []byte(nameStr))
+	wireName, err := encodeDNSNameStrict(nameStr)
+	if err != nil {
+		return nil, err
+	}
+	rdata := make([]byte, 6+len(wireName))
+	binary.BigEndian.PutUint16(rdata[0:2], 0)   // priority
+	binary.BigEndian.PutUint16(rdata[2:4], 1)   // weight
+	binary.BigEndian.PutUint16(rdata[4:6], 443) // port
+	copy(rdata[6:], wireName)
 	return rdata, nil
 }
 
 func decodePayloadFromName(fullDomain string, baseDomain string) ([]byte, error) {
-	baseDomain = strings.ToLower(strings.TrimSuffix(baseDomain, "."))
-	fullDomain = strings.ToLower(strings.TrimSuffix(fullDomain, "."))
-	
-	if !strings.HasSuffix(fullDomain, baseDomain) {
+	base := strings.Trim(strings.ToLower(baseDomain), ".")
+	full := strings.Trim(strings.ToLower(fullDomain), ".")
+	suffix := "." + base
+	if base == "" || !strings.HasSuffix(full, suffix) {
 		return nil, fmt.Errorf("domain mismatch")
 	}
-	
-	// حذف دامنه پایه و نقطه‌های اضافی
-	encodedStr := strings.TrimSuffix(fullDomain, "."+baseDomain)
+	encodedStr := strings.TrimSuffix(full, suffix)
 	encodedStr = strings.ReplaceAll(encodedStr, ".", "")
-	encodedStr = strings.ToUpper(encodedStr)
-	
-	payload := make([]byte, b32Encoding.DecodedLen(len(encodedStr)))
-	n, err := b32Encoding.Decode(payload, []byte(encodedStr))
-	if err != nil {
-		return nil, err
-	}
-	return payload[:n], nil
+	return b32Encoding.DecodeString(encodedStr)
 }
 
-// DecodeRDataCNAME دیتای مخفی شده در CNAME را استخراج می‌کند
+// DecodeRDataCNAME extracts payload bytes from an uncompressed CNAME RDATA buffer.
 func DecodeRDataCNAME(rdata []byte, baseDomain string) ([]byte, error) {
-	name, _, err := parseName(rdata, 0)
+	name, _, err := parseNameUncompressed(rdata, 0)
 	if err != nil {
 		return nil, err
 	}
 	return decodePayloadFromName(name, baseDomain)
 }
 
-// DecodeRDataSRV دیتای مخفی شده در SRV (بعد از ۶ بایت اول) را استخراج می‌کند
+// DecodeRDataSRV extracts payload bytes from an uncompressed SRV RDATA buffer.
 func DecodeRDataSRV(rdata []byte, baseDomain string) ([]byte, error) {
 	if len(rdata) < 6 {
 		return nil, io.ErrUnexpectedEOF
 	}
-	name, _, err := parseName(rdata, 6)
+	name, _, err := parseNameUncompressed(rdata, 6)
 	if err != nil {
 		return nil, err
 	}
 	return decodePayloadFromName(name, baseDomain)
+}
+
+func parseNameUncompressed(data []byte, offset int) (string, int, error) {
+	var labels []string
+	totalLen := 1
+	for {
+		if offset >= len(data) {
+			return "", offset, ErrInvalidName
+		}
+		l := int(data[offset])
+		if l == 0 {
+			return strings.Join(labels, "."), offset + 1, nil
+		}
+		if l >= 192 || l > smko.MaxDNSLabelLen {
+			return "", offset, ErrInvalidName
+		}
+		totalLen += l + 1
+		if totalLen > smko.MaxDNSNameLen+2 {
+			return "", offset, ErrInvalidName
+		}
+		offset++
+		if offset+l > len(data) {
+			return "", offset, ErrInvalidName
+		}
+		labels = append(labels, string(bytes.ToLower(data[offset:offset+l])))
+		offset += l
+	}
 }

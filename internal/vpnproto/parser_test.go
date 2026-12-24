@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -11,8 +11,8 @@ import (
 	"bytes"
 	"testing"
 
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/security"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/security"
 )
 
 func buildRawPacket(

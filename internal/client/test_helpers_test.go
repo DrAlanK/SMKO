@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/config"
+	"smko-go/internal/config"
 )
 
 func buildTestClientWithResolvers(cfg config.ClientConfig, keys ...string) *Client {

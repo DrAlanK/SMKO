@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/mlq"
+	"smko-go/internal/mlq"
 )
 
 func TestAsyncStreamDispatcherDrainsQueuedWorkAfterSingleWake(t *testing.T) {

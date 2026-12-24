@@ -1,7 +1,7 @@
 // ==============================================================================
-// phantomdns
-// Author: DrAlanK
-// Github: https://github.com/DrAlanK
+// SMKO
+// Author: MasterkinG32
+// Github: https://github.com/masterking32
 // Year: 2026
 // ==============================================================================
 
@@ -9,42 +9,12 @@ package vpnproto
 
 import (
 	"errors"
-	"strings"
 
-	"phantomdns-go/internal/compression"
-	"phantomdns-go/internal/security"
+	"smko-go/internal/compression"
+	"smko-go/internal/security"
 )
 
 var ErrInvalidCompressedPayload = errors.New("invalid compressed vpn payload")
-
-// ==============================================================================
-// 🚀 GHOST MODE (Entropy Evasion Sanitizer)
-// ==============================================================================
-// دیکشنری کلمات فیک؛ هر کلمه‌ای که کلاینت برای گمراه کردن فایروال اضافه کند
-// باید در این لیست باشد تا سرور آن را نادیده بگیرد.
-var noiseWords = map[string]bool{
-	"api": true, "cdn": true, "www": true, "update": true,
-	"telemetry": true, "v1": true, "v2": true, "static": true,
-	"app": true, "web": true, "dev": true, "gw": true,
-	"upload": true, "download": true, "auth": true, "metric": true,
-	"dns": true, "cloudflare": true, "google": true,
-}
-
-// تابع پاک‌سازی: رشته‌های دریافتی را می‌شکند، نویزها را حذف می‌کند و دیتای خالص را برمی‌گرداند
-func sanitizeLabels(labels string) string {
-	parts := strings.Split(labels, ".")
-	var cleanParts []string
-	
-	for _, part := range parts {
-		if noiseWords[strings.ToLower(part)] {
-			continue
-		}
-		cleanParts = append(cleanParts, part)
-	}
-	
-	return strings.Join(cleanParts, ".")
-}
-// ==============================================================================
 
 func PreparePayload(packetType uint8, payload []byte, requestedCompression uint8, minSize int) ([]byte, uint8) {
 	requestedCompression = compression.NormalizeAvailableType(requestedCompression)
@@ -75,10 +45,7 @@ func InflatePayload(packet Packet) (Packet, error) {
 }
 
 func ParseInflatedFromLabels(labels string, codec *security.Codec) (Packet, error) {
-	// 🚀 عبور دادن لیبل‌ها از فیلتر نویزگیر قبل از رمزگشایی
-	cleanLabels := sanitizeLabels(labels)
-
-	packet, err := ParseFromLabels(cleanLabels, codec)
+	packet, err := ParseFromLabels(labels, codec)
 	if err != nil {
 		return Packet{}, err
 	}

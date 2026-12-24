@@ -3,7 +3,7 @@
 // ============================================================
 
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -24,7 +24,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"phantomdns-go/internal/compression"
+	"smko-go/internal/compression"
 )
 
 type ServerConfig struct {

@@ -2,14 +2,14 @@
 set -euo pipefail
 
 # ══════════════════════════════════════════
-#  PhantomDNS Server Setup & Manager
+#  SMKO Server Setup & Manager
 # ══════════════════════════════════════════
 
 # رفع مشکل خواندن ورودی در صورت اجرای اسکریپت با curl
 exec < /dev/tty
 
-INSTALL_DIR="/opt/PhantomDNS"
-CONF_DIR="/etc/phantomdns"
+INSTALL_DIR="/opt/SMKO"
+CONF_DIR="/etc/smko"
 USERS_FILE="$CONF_DIR/users.json"
 SERVER_CFG="$CONF_DIR/server_config.toml"
 
@@ -34,7 +34,7 @@ wait_for_enter() {
     read -rp "  Press Enter to continue..." _
 }
 
-# ─── System Tuning & Network (MasterDnsVPN Tactics) ───
+# ─── System Tuning & Network (SMKO Tactics) ───
 
 free_port_53() {
     info "Freeing Port 53..."
@@ -66,7 +66,7 @@ configure_firewall() {
 
 tune_kernel() {
     info "Applying Kernel & Limits tuning..."
-    cat > /etc/sysctl.d/99-phantomdns.conf <<'EOF'
+    cat > /etc/sysctl.d/99-smko.conf <<'EOF'
 fs.file-max = 2097152
 net.core.somaxconn = 65535
 net.core.rmem_default = 262144
@@ -74,14 +74,14 @@ net.core.wmem_default = 262144
 net.core.rmem_max = 33554432
 net.core.wmem_max = 33554432
 EOF
-    sysctl -p /etc/sysctl.d/99-phantomdns.conf >/dev/null 2>&1 || true
+    sysctl -p /etc/sysctl.d/99-smko.conf >/dev/null 2>&1 || true
 }
 
 # ─── Core Operations ──────────────────────────────
 
 do_install() {
     clear
-    echo -e "${CYAN}Installing PhantomDNS...${NC}\n"
+    echo -e "${CYAN}Installing SMKO...${NC}\n"
     
     info "Installing dependencies..."
     apt-get update -qq -y >/dev/null 2>&1 || yum update -qq -y >/dev/null 2>&1 || true
@@ -120,11 +120,11 @@ EOF
     chmod +x /usr/local/bin/phantom
 
     # ------------- این بخش اضافه شد -------------
-    info "Downloading PhantomDNS Source Code..."
-    rm -rf /tmp/phantomdns_src
-    git clone https://github.com/DrAlanK/PhantomDNS.git /tmp/phantomdns_src >/dev/null 2>&1
-    cp -r /tmp/phantomdns_src/* "$INSTALL_DIR"/
-    rm -rf /tmp/phantomdns_src
+    info "Downloading SMKO Source Code..."
+    rm -rf /tmp/smko_src
+    git clone https://github.com/DrAlanK/SMKO.git /tmp/smko_src >/dev/null 2>&1
+    cp -r /tmp/smko_src/* "$INSTALL_DIR"/
+    rm -rf /tmp/smko_src
     # --------------------------------------------
 
     info "Installing Go & Compiling Source..."
@@ -136,19 +136,19 @@ EOF
     fi
 
     cd "$INSTALL_DIR" || exit 1
-    go build -o phantomdns-server cmd/server/main.go
-    chmod +x phantomdns-server
+    go build -o smko-server cmd/server/main.go
+    chmod +x smko-server
 
-    cat <<EOF > /etc/systemd/system/phantomdns.service
+    cat <<EOF > /etc/systemd/system/smko.service
 [Unit]
-Description=PhantomDNS Multi-User Core
+Description=SMKO Multi-User Core
 After=network-online.target
 
 [Service]
 Type=simple
 User=root
 WorkingDirectory=$INSTALL_DIR
-ExecStart=$INSTALL_DIR/phantomdns-server -users $USERS_FILE -config $SERVER_CFG
+ExecStart=$INSTALL_DIR/smko-server -users $USERS_FILE -config $SERVER_CFG
 Restart=always
 RestartSec=3
 LimitNOFILE=1048576
@@ -158,22 +158,22 @@ WantedBy=multi-user.target
 EOF
 
     systemctl daemon-reload
-    systemctl enable --now phantomdns.service >/dev/null 2>&1
+    systemctl enable --now smko.service >/dev/null 2>&1
 
     info "Installation Complete! Type 'phantom' to manage users."
 }
 
 do_uninstall() {
     clear
-    read -rp "Are you sure you want to uninstall PhantomDNS? [y/N]: " confirm
+    read -rp "Are you sure you want to uninstall SMKO? [y/N]: " confirm
     if [[ "${confirm,,}" != "y" ]]; then
         return
     fi
     
     info "Stopping services..."
-    systemctl stop phantomdns.service 2>/dev/null || true
-    systemctl disable phantomdns.service 2>/dev/null || true
-    rm -f /etc/systemd/system/phantomdns.service
+    systemctl stop smko.service 2>/dev/null || true
+    systemctl disable smko.service 2>/dev/null || true
+    rm -f /etc/systemd/system/smko.service
     systemctl daemon-reload
 
     info "Removing files..."
@@ -223,7 +223,7 @@ add_user() {
     # استفاده از jq برای تزریق دیتای کاربر به فایل
     jq ".routes[\"$domain\"] = {\"password\": \"$key\", \"method_id\": $enc_mod, \"tag\": \"Client\"}" "$USERS_FILE" > "${USERS_FILE}.tmp" && mv "${USERS_FILE}.tmp" "$USERS_FILE"
 
-    systemctl restart phantomdns.service
+    systemctl restart smko.service
 
     echo -e "\n${GREEN}  User successfully created!${NC}"
     echo -e "  ────────────────────────────────────────"
@@ -254,7 +254,7 @@ delete_user() {
     
     if jq -e ".routes[\"$domain\"]" "$USERS_FILE" >/dev/null; then
         jq "del(.routes[\"$domain\"])" "$USERS_FILE" > "${USERS_FILE}.tmp" && mv "${USERS_FILE}.tmp" "$USERS_FILE"
-        systemctl restart phantomdns.service
+        systemctl restart smko.service
         info "User '$domain' removed successfully."
     else
         warn "Domain '$domain' not found."
@@ -299,9 +299,9 @@ show_menu() {
         echo -e "${NC}"
         
         local status="not installed"
-        if systemctl is-active --quiet phantomdns.service 2>/dev/null; then
+        if systemctl is-active --quiet smko.service 2>/dev/null; then
             status="${GREEN}running${NC}"
-        elif [[ -f /etc/systemd/system/phantomdns.service ]]; then
+        elif [[ -f /etc/systemd/system/smko.service ]]; then
             status="${RED}stopped${NC}"
         fi
         
@@ -309,7 +309,7 @@ show_menu() {
         echo "  ────────────────────────────────────────"
         
         if [[ "$status" == "not installed" ]]; then
-            echo "  1) Install PhantomDNS"
+            echo "  1) Install SMKO"
             echo "  0) Exit"
             echo ""
             read -rp "  Choose [0-1]: " choice
@@ -327,8 +327,8 @@ show_menu() {
             read -rp "  Choose [0-4]: " choice
             case "${choice}" in
                 1) do_manage_users ;;
-                2) systemctl restart phantomdns.service; info "Restarted!"; wait_for_enter ;;
-                3) journalctl -u phantomdns.service -n 50 --no-pager; wait_for_enter ;;
+                2) systemctl restart smko.service; info "Restarted!"; wait_for_enter ;;
+                3) journalctl -u smko.service -n 50 --no-pager; wait_for_enter ;;
                 4) do_uninstall; wait_for_enter ;;
                 0) exit 0 ;;
             esac

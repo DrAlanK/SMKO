@@ -1,7 +1,7 @@
 // ==============================================================================
-// phantomdns
-// Author: DrAlanK
-// Github: https://github.com/DrAlanK
+// SMKO
+// Author: MasterkinG32
+// Github: https://github.com/masterking32
 // Year: 2026
 // ==============================================================================
 
@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
 )
 
 type Action uint8
@@ -89,13 +89,7 @@ func (m *Matcher) Match(parsed DnsParser.LitePacket) Decision {
 		}
 	}
 
-  // اجازه عبور به رکوردهای TXT, A, AAAA, CNAME و SRV
-	if q0.Type != Enums.DNS_RECORD_TYPE_TXT && 
-	   q0.Type != Enums.DNS_RECORD_TYPE_A && 
-	   q0.Type != Enums.DNS_RECORD_TYPE_AAAA && 
-	   q0.Type != Enums.DNS_RECORD_TYPE_CNAME && 
-	   q0.Type != Enums.DNS_RECORD_TYPE_SRV {
-		
+	if q0.Type != Enums.DNS_RECORD_TYPE_TXT {
 		return Decision{
 			Action:       ActionNoData,
 			Reason:       "unsupported-qtype",

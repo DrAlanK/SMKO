@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/config"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/config"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 func TestSupportsSOCKS4Policy(t *testing.T) {

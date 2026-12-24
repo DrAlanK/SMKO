@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	"phantomdns-go/internal/config"
-	DnsParser "phantomdns-go/internal/dnsparser"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/mlq"
-	"phantomdns-go/internal/security"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	"smko-go/internal/config"
+	DnsParser "smko-go/internal/dnsparser"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/logger"
+	"smko-go/internal/mlq"
+	"smko-go/internal/security"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 func createTestClient(t *testing.T) *Client {

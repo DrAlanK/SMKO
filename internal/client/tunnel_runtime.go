@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic for the phantomdns client.
+// Package client provides the core logic for the smko client.
 // This file (tunnel_runtime.go) handles low-level UDP network operations,
 // including sending DNS-encapsulated packets and receiving responses.
 // ==============================================================================
@@ -17,8 +17,8 @@ import (
 	"net"
 	"time"
 
-	"phantomdns-go/internal/dnsparser"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/dnsparser"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 const (
@@ -137,10 +137,14 @@ func (c *Client) sendOneWayDNSQuery(resolver Connection, packet []byte, deadline
 // getUDPConn retrieves a UDP connection from the pool for the specified resolver.
 // If no connection is available in the pool, it dials a new one.
 func (c *Client) getUDPConn(resolverLabel string) (*net.UDPConn, error) {
+	c.initStateMu.Lock()
+	poolSize := c.cfg.EffectiveResolverUDPConnectionPoolSize()
+	c.initStateMu.Unlock()
+
 	c.resolverConnsMu.Lock()
 	pool, ok := c.resolverConns[resolverLabel]
 	if !ok {
-		pool = make(chan pooledUDPConn, c.cfg.EffectiveResolverUDPConnectionPoolSize())
+		pool = make(chan pooledUDPConn, poolSize)
 		c.resolverConns[resolverLabel] = pool
 	}
 	c.resolverConnsMu.Unlock()
@@ -279,7 +283,7 @@ func (c *Client) exchangeUDPQuery(transport *udpQueryTransport, packet []byte, t
 }
 
 // exchangeDNSOverConnection sends a DNS query and returns the extracted VPN packet.
-func (c *Client) exchangeDNSOverConnection(conn Connection, query []byte, timeout time.Duration) (VpnProto.Packet, error) {
+func (c *Client) exchangeDNSOverConnection(conn Connection, query []byte, base64Reply bool, timeout time.Duration) (VpnProto.Packet, error) {
 	udpConn, err := c.getUDPConn(conn.ResolverLabel)
 	if err != nil {
 		return VpnProto.Packet{}, err
@@ -293,7 +297,7 @@ func (c *Client) exchangeDNSOverConnection(conn Connection, query []byte, timeou
 
 	c.putUDPConn(conn.ResolverLabel, udpConn)
 
-	packet, err := dnsparser.ExtractVPNResponse(response, c.responseMode == mtuProbeBase64Reply)
+	packet, err := dnsparser.ExtractVPNResponse(response, base64Reply)
 	if err != nil {
 		return VpnProto.Packet{}, err
 	}

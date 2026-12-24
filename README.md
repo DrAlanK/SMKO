@@ -1,58 +1,119 @@
-# 👻 PhantomDNS
+# SMKO — تانل پرسرعت و مقاوم DNS
 
-**Advanced Multi-User Stealth DNS Tunneling & DPI Bypass System**
-
-PhantomDNS is a high-performance, stealth-focused DNS tunneling proxy written in Go. It encapsulates your traffic inside standard DNS requests, dynamically encrypts payloads, and evades Deep Packet Inspection (DPI) systems.
-
-## 🏆 Credits & Acknowledgments
-
-- **Original Core Engine:** Deepest respect and full credit for the foundational architecture of this engine goes to the original master, **[masterking32 / MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)**.
-- **PhantomDNS Fork:** Forked, aggressively optimized, heavily customized (Ghost Mode, X25519 Encryption, Active Chaffing), and maintained by **[Dr. A (DrAlanK)](https://github.com/DrAlanK)**.
-
-## ✨ Key Features
-*   **Stealth Gatekeeper:** Drops unauthorized probes silently, preventing scanners from detecting the VPN tunnel.
-*   **Multi-User Architecture:** Manage multiple domains and passwords securely without restarting the server.
-*   **Auto-MTU Discovery:** Dynamically probes and finds the optimal packet size for your network environment.
-*   **Dynamic Codec Injection:** Secures traffic using ChaCha20/XOR without the hassle of public/private key exchanges.
-*   **Built-in CLI Manager:** Manage server configurations and user access easily via the `phantom` terminal command.
+**SMKO** یک تانل DNS پرسرعت، کم‌تاخیر و مقاوم برای شبکه‌های محدود است که بر پایه نسخه Go پروژه **[MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)** ساخته و اصلاح شده است (با الهام معماری از ایده‌های کاربردی در `vaydns` و `noizdns`).
 
 ---
 
-## 🚀 Quick Server Installation (Linux VPS)
-To deploy the PhantomDNS server on your VPS, simply run the following one-liner as `root`. The script will install Go, compile the core, setup the firewall, and create a systemd service.
+## نصب تک‌خطی سرور (Linux `amd64` / `arm64`)
 
 ```bash
-bash <(curl -sSL [https://raw.githubusercontent.com/DrAlanK/phantomdns/main/server_linux_install.sh](https://raw.githubusercontent.com/DrAlanK/phantomdns/main/server_linux_install.sh))
+curl -fsSL https://raw.githubusercontent.com/DrAlanK/SMKO/main/install.sh | sudo bash
 ```
-*(Make sure to upload your installer script as `server_linux_install.sh` in the root of this repo).*
 
-**Server Management:**
-After installation, simply type `phantom` in your terminal to open the interactive user management CLI.
+بعد از نصب، در هر زمان با دستور زیر منوی تعاملی مدیریت باز می‌شود:
+
+```bash
+sudo smko
+```
+
+یا دستورات مستقیم:
+
+```bash
+sudo smko --status          # بررسی سلامت سرویس، پورت 53 و sysctl
+sudo smko --logs            # مشاهده لاگ زنده (journald)
+sudo smko --client-config   # نمایش کانفیگ آماده کلاینت (client_config.toml + کلید)
+sudo smko --update          # بروزرسانی باینری سرور از Releases یا سورس
+sudo smko --uninstall       # حذف کامل و بازیابی systemd-resolved و فایروال
+```
+
+> **نکته:** اسکریپت `install.sh` ابتدا باینری آماده را از GitHub Releases دانلود و با `SHA256SUMS.txt` راستی‌آزمایی می‌کند؛ اگر Release موجود نباشد به‌صورت خودکار از سورس با Go `1.25.0` بیلد می‌گیرد.
 
 ---
 
-## 🧪 End-to-End (E2E) Local Testing
-You can test the entire tunneling process locally (e.g., in GitHub Codespaces) without needing a remote VPS. All required configuration files are safely stored in the `tests/e2e/` directory.
+## راهنمای تنظیم DNS در Cloudflare
 
-### Step 1: Start the Phantom Server
-Open a terminal and run the server using the test configuration:
-```bash
-go run cmd/server/main.go -config tests/e2e/server_test.toml
-```
+برای این که ترافیک تانل از resolverهای عمومی به سرور `smko-server` شما هدایت شود، فقط **دو رکورد** در Cloudflare نیاز است:
 
-### Step 2: Start the Phantom Client
-Open a second terminal tab and start the client:
-```bash
-go run cmd/client/main.go -config tests/e2e/client_test.toml
-```
-*(Wait a few seconds for the Auto-MTU negotiation to pass and the local SOCKS5 port 10887 to open).*
+| نوع رکورد | نام (Name) | مقدار (Content) | Proxy Status |
+| :--- | :--- | :--- | :--- |
+| **`A`** | `ns1` (یا `ns`) | `<IP عمومی VPS شما>` | **DNS Only (ابر خاکستری)** |
+| **`NS`** | `v` (زیردامنه تانل) | `ns1.example.com` | — |
 
-### Step 3: Route Traffic Through the Tunnel
-Open a third terminal tab and route a request through the client's local SOCKS5 proxy:
-```bash
-curl -v -x socks5h://127.0.0.1:10887 [http://google.com](http://google.com)
-```
-*If everything is configured correctly, the request will be encrypted, sent over UDP/5353, decrypted by the server, and you will see Google's response!*
+> **چرا رکوردهای `TXT` / `AAAA` / `NULL` را در Cloudflare نمی‌سازیم؟**  
+> چون رکورد `NS` کل زیردامنه `v.example.com` را به سرور خودتان تفویض (delegate) می‌کند و پاسخ‌دهی واقعی به کوئری‌های تانل مستقیماً توسط `smko-server` روی پورت `53/UDP` انجام می‌شود.
 
 ---
-**Powered by @DrAlanCH | @DR_A_88**
+
+## انواع رکوردهای DNS پشتیبانی‌شده (بررسی‌شده از کد واقعی)
+
+در `internal/dnsparser/transport.go` (تابع `BuildVPNResponsePacket`) وضعیت دقیق پشتیبانی سرور به این شکل است:
+
+| نوع رکورد | وضعیت پشتیبانی در `smko-server` | توضیح |
+| :--- | :--- | :--- |
+| **`TXT`** | ✅ پشتیبانی کامل (پیش‌فرض) | بالاترین ظرفیت و پایداری |
+| **`A`** | ✅ پشتیبانی کامل | `buildMultiRRResponsePacket` + `EncodeRDataA` |
+| **`AAAA`** | ✅ پشتیبانی کامل | `buildMultiRRResponsePacket` + `EncodeRDataAAAA` |
+| **`CNAME`** | ✅ پشتیبانی کامل | `EncodeRDataCNAME` |
+| **`SRV`** | ✅ پشتیبانی کامل | `EncodeRDataSRV` |
+| **`NULL`** | ❌ پشتیبانی نمی‌شود | به شاخه پیش‌فرض (`TXT`) می‌رود |
+| **`MX`** | ❌ پشتیبانی نمی‌شود | به شاخه پیش‌فرض (`TXT`) می‌رود |
+
+---
+
+## راه‌اندازی کلاینت (Linux / Windows / macOS)
+
+۱. خروجی آماده کلاینت را از سرور بگیرید:
+```bash
+sudo smko --client-config
+```
+۲. آن را در فایل `client_config.toml` ذخیره کنید (کلیدها باید با حروف بزرگ و مطابق نسخه `CONFIG_VERSION = "12"` باشند):
+```toml
+DOMAINS = ["v.example.com"]
+DATA_ENCRYPTION_METHOD = 5
+ENCRYPTION_KEY = "<کلید ۳۲ کاراکتری hex از سرور>"
+
+PROTOCOL_TYPE = "SOCKS5"
+LISTEN_IP = "127.0.0.1"
+LISTEN_PORT = 18000
+SOCKS5_AUTH = false
+
+RESOLVER_BALANCING_STRATEGY = 3
+CONFIG_VERSION = "12"
+```
+۳. یک فایل `client_resolvers.txt` بسازید (هر خط یک resolver):
+```text
+1.1.1.1:53
+8.8.8.8:53
+```
+۴. کلاینت را اجرا و تست کنید:
+```bash
+./smko-client -config client_config.toml -resolvers client_resolvers.txt
+```
+تست خروجی SOCKS5:
+```bash
+curl --socks5-hostname 127.0.0.1:18000 -m 15 https://api.ipify.org
+```
+
+---
+
+## معماری و امنیت انتقال
+
+- **کلیدها و رمزنگاری:** پشتیبانی از روش‌های `0` (None)، `1` (XOR)، `2` (ChaCha20)، `3` (AES-128-GCM)، `4` (AES-192-GCM) و `5` (**AES-256-GCM**، پیش‌فرض در `install.sh`).
+- **لایه انتقال SMKO:** قابلیت استفاده از طراحی X25519 + HKDF-SHA256 + ChaCha20-Poly1305 AEAD، حفاظت ضد-بازپخش (anti-replay)، بسته‌بندی RFC 1035، ARQ بر پایه Jacobson/Karn با SACK و تصادفی‌سازی حروف بزرگ/کوچک (`0x20` casing).
+- **بخش سرور:** سرویس سخت‌سازی‌شده `systemd` با کاربر غیر-root (`smko`)، قابلیت محدود `CAP_NET_BIND_SERVICE`، محدودیت `LimitNOFILE=65535` و تنظیم بافرهای UDP در کرنل (`16 MB`).
+
+---
+
+## عیب‌یابی سریع
+
+- **تداخل پورت `53/UDP`:** اگر `systemd-resolved` فعال است، `install.sh` به‌صورت برگشت‌پذیر فایل `/etc/systemd/resolved.conf.d/smko-no-stub.conf` را می‌سازد و با `sudo smko --uninstall` آن را برمی‌گرداند.
+- **فایروال ابری/هاست:** مطمئن شوید پورت `53/UDP` هم در فایروال سیستم‌عامل (`ufw`/`firewalld`/`iptables`) و هم در پنل ارائه‌دهنده VPS باز است.
+- **خطای نسخه Go:** مخزن از `go 1.25.0` استفاده می‌کند؛ در صورت بیلد از سورس، `install.sh` نسخه Go را بررسی و در صورت نیاز نسخه سازگار را نصب می‌کند.
+- **عدم تطابق کلید یا دامنه:** مقدار `DOMAINS` و `DATA_ENCRYPTION_METHOD` و `ENCRYPTION_KEY` در کلاینت باید دقیقاً با `DOMAIN`، `DATA_ENCRYPTION_METHOD` و محتوای `/etc/smko/encrypt_key.txt` سرور یکی باشد.
+
+---
+
+## قدردانی
+
+- **[MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)** — پروژه مرجع بالادستی (upstream).
+- الهام‌گرفته‌شده از تجربیات فنی **`noizdns`** و **`vaydns`** در بهینه‌سازی انتقال و نصب سرور DNS.

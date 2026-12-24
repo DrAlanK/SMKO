@@ -1,10 +1,10 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
 // ==============================================================================
-// Package client provides the core logic and initialization for the phantomdns client.
+// Package client provides the core logic and initialization for the smko client.
 // This file (client.go) defines the main Client struct and bootstrapping process.
 // ==============================================================================
 package client
@@ -17,15 +17,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	"phantomdns-go/internal/config"
-	dnsCache "phantomdns-go/internal/dnscache"
-	Enums "phantomdns-go/internal/enums"
-	fragmentStore "phantomdns-go/internal/fragmentstore"
-	"phantomdns-go/internal/logger"
-	"phantomdns-go/internal/mlq"
-	"phantomdns-go/internal/security"
-	VpnProto "phantomdns-go/internal/vpnproto"
+	"smko-go/internal/arq"
+	"smko-go/internal/config"
+	dnsCache "smko-go/internal/dnscache"
+	Enums "smko-go/internal/enums"
+	fragmentStore "smko-go/internal/fragmentstore"
+	"smko-go/internal/logger"
+	"smko-go/internal/mlq"
+	"smko-go/internal/security"
+	VpnProto "smko-go/internal/vpnproto"
 )
 
 const (
@@ -218,9 +218,9 @@ func Bootstrap(configPath string, logPath string, overrides config.ClientConfigO
 func BootstrapLoadedConfig(cfg config.ClientConfig, logPath string) (*Client, error) {
 	var log *logger.Logger
 	if logPath != "" {
-		log = logger.NewWithFile("phantomdns Client", cfg.LogLevel, logPath)
+		log = logger.NewWithFile("smko Client", cfg.LogLevel, logPath)
 	} else {
-		log = logger.New("phantomdns Client", cfg.LogLevel)
+		log = logger.New("smko Client", cfg.LogLevel)
 	}
 
 	codec, err := security.NewCodec(cfg.DataEncryptionMethod, cfg.EncryptionKey)

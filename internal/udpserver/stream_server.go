@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"phantomdns-go/internal/arq"
-	Enums "phantomdns-go/internal/enums"
-	"phantomdns-go/internal/mlq"
+	"smko-go/internal/arq"
+	Enums "smko-go/internal/enums"
+	"smko-go/internal/mlq"
 )
 
 // Stream_server encapsulates an ARQ instance and its transmit queue for a single stream.

@@ -1,5 +1,5 @@
 // ==============================================================================
-// phantomdns
+// smko
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
@@ -14,7 +14,7 @@ import (
 	"os"
 	"strings"
 
-	"phantomdns-go/internal/config"
+	"smko-go/internal/config"
 )
 
 type EncryptionKeyInfo struct {

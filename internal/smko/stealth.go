@@ -162,3 +162,30 @@ func (p *ResolverPool) find(addr string) *ResolverHealth {
 	}
 	return nil
 }
+
+
+// SMKO_V2_CORE_UPGRADE: ComputePacingDelay computes an adaptive inter-packet pacing delay
+// based on smoothed RTT, estimated loss rate [0..1], and active congestion window.
+// Clamped to [1ms, 50ms] to keep mobile DNS tunnels responsive without burst drops.
+func ComputePacingDelay(srtt time.Duration, lossRate float64, cwnd int) time.Duration {
+	if cwnd < 1 {
+		cwnd = 1
+	}
+	if srtt <= 0 {
+		srtt = 120 * time.Millisecond
+	}
+	if lossRate < 0 {
+		lossRate = 0
+	} else if lossRate > 0.9 {
+		lossRate = 0.9
+	}
+	base := srtt / time.Duration(cwnd)
+	adjusted := time.Duration(float64(base) * (1.0 + 1.5*lossRate))
+	if adjusted < time.Millisecond {
+		return time.Millisecond
+	}
+	if adjusted > 50*time.Millisecond {
+		return 50 * time.Millisecond
+	}
+	return adjusted
+}

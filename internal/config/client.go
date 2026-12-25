@@ -58,6 +58,7 @@ type ClientConfig struct {
 	CompressionMinSize                    int               `toml:"COMPRESSION_MIN_SIZE"`
 	DataEncryptionMethod                  int               `toml:"DATA_ENCRYPTION_METHOD"`
 	EncryptionKey                         string            `toml:"ENCRYPTION_KEY"`
+	EncryptionKeyFile                     string            `toml:"ENCRYPTION_KEY_FILE"` // SMKO_V2_CORE_UPGRADE
 	MinUploadMTU                          int               `toml:"MIN_UPLOAD_MTU"`
 	MinDownloadMTU                        int               `toml:"MIN_DOWNLOAD_MTU"`
 	MaxUploadMTU                          int               `toml:"MAX_UPLOAD_MTU"`
@@ -343,7 +344,7 @@ func finalizeClientConfig(cfg ClientConfig) (ClientConfig, error) {
 		return cfg, fmt.Errorf("invalid PROTOCOL_TYPE: %q", cfg.ProtocolType)
 	}
 
-	if cfg.DataEncryptionMethod < 0 || cfg.DataEncryptionMethod > 5 {
+	if cfg.DataEncryptionMethod < 0 || cfg.DataEncryptionMethod > 6 {
 		return cfg, fmt.Errorf("invalid DATA_ENCRYPTION_METHOD: %d", cfg.DataEncryptionMethod)
 	}
 
@@ -468,8 +469,20 @@ func finalizeClientConfig(cfg ClientConfig) (ClientConfig, error) {
 	cfg.MTUReactiveAddedServerLogFormat = strings.TrimSpace(cfg.MTUReactiveAddedServerLogFormat)
 
 	cfg.EncryptionKey = strings.TrimSpace(cfg.EncryptionKey)
+	cfg.EncryptionKeyFile = strings.TrimSpace(cfg.EncryptionKeyFile)
+	if cfg.EncryptionKey == "" && cfg.EncryptionKeyFile != "" {
+		keyPath := cfg.EncryptionKeyFile
+		if !filepath.IsAbs(keyPath) && cfg.ConfigDir != "" {
+			keyPath = filepath.Join(cfg.ConfigDir, keyPath)
+		}
+		keyBytes, err := os.ReadFile(keyPath)
+		if err != nil {
+			return cfg, fmt.Errorf("read ENCRYPTION_KEY_FILE %q: %w", keyPath, err)
+		}
+		cfg.EncryptionKey = strings.TrimSpace(string(keyBytes))
+	}
 	if cfg.EncryptionKey == "" {
-		return cfg, fmt.Errorf("ENCRYPTION_KEY is required in client config")
+		return cfg, fmt.Errorf("ENCRYPTION_KEY (or ENCRYPTION_KEY_FILE) is required in client config")
 	}
 
 	cfg.Domains = normalizeClientDomains(cfg.Domains)

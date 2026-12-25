@@ -18,7 +18,7 @@ const (
 	TypeLZ4  = 2
 	TypeZLIB = 3
 
-	DefaultMinSize = 100
+	DefaultMinSize = 120 // SMKO_V2_CORE_UPGRADE: matches server rule min=120
 
 	// maxDecompressedSize caps decompressed output to prevent decompression bombs.
 	maxDecompressedSize = 10 * 1024 * 1024 // 10 MB

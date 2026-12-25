@@ -182,7 +182,7 @@ do_uninstall() {
     info "Uninstall complete."
 }
 
-# ─── User Management (SlipGate Style) ───────────
+# ─── User Management ───────────
 
 generate_key() {
     local method="$1"

@@ -430,7 +430,8 @@ func finalizeServerConfig(cfg ServerConfig) (ServerConfig, error) {
 	cfg.SupportedUploadCompressionTypes = normalizeCompressionTypeList(cfg.SupportedUploadCompressionTypes)
 	cfg.SupportedDownloadCompressionTypes = normalizeCompressionTypeList(cfg.SupportedDownloadCompressionTypes)
 
-	if cfg.DataEncryptionMethod < 0 || cfg.DataEncryptionMethod > 5 {
+	// SMKO_V2_CORE_UPGRADE: allow method 6 (ChaCha20-Poly1305)
+	if cfg.DataEncryptionMethod < 0 || cfg.DataEncryptionMethod > 6 {
 		cfg.DataEncryptionMethod = 1
 	}
 

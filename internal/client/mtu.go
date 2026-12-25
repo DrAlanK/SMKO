@@ -314,26 +314,62 @@ func (c *Client) optimizeMTUResolvers(connections []Connection) ([]Connection, i
 	return summarizeValidMTUConnections(trulyFinalConns)
 }
 
+// SMKO_V2_CORE_UPGRADE: restored real parallel MTU probing (removes 100-byte debug pin).
 func (c *Client) RunInitialMTUTests(ctx context.Context) error {
+	if c == nil || c.balancer == nil {
+		return ErrNoValidConnections
+	}
+	conns := c.balancer.AllConnections()
+	if len(conns) == 0 {
+		return ErrNoValidConnections
+	}
+
+	total := len(conns)
+	uploadCaps := c.precomputeUploadCaps()
+	parallelism := c.cfg.MTUTestParallelism
+	if parallelism <= 0 {
+		parallelism = 16
+	}
+	if parallelism > total {
+		parallelism = total
+	}
 	if c.log != nil {
-		c.log.Warnf("⚠️ <yellow>Bypassing MTU Tests for deep debugging...</yellow>")
+		c.log.Infof("🔍 Starting real MTU discovery for %d resolver(s) (parallelism=%d)", total, parallelism)
 	}
 
-	if c.balancer != nil {
-		conns := c.balancer.AllConnections()
-		if len(conns) == 0 {
-			return ErrNoValidConnections
+	var counters mtuScanCounters
+	sem := make(chan struct{}, parallelism)
+	var wg sync.WaitGroup
+	for i, conn := range conns {
+		if ctx.Err() != nil {
+			break
 		}
-		// Force all connections to be valid with a safe minimum MTU
-		for _, conn := range conns {
-			c.balancer.SetConnectionValidity(conn.Key, true)
-			c.balancer.SetConnectionMTU(conn.Key, 100, c.encodedCharsForPayload(100), 100)
+		sem <- struct{}{}
+		wg.Add(1)
+		maxUp := uploadCaps[conn.Domain]
+		go func(idx int, cn Connection, capBytes int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			c.runConnectionMTUTest(ctx, cn, idx+1, total, capBytes, &counters)
+		}(i, conn, maxUp)
+	}
+	wg.Wait()
+
+	updatedConns := c.balancer.AllConnections()
+	validConns, minUp, minDown, minUpChars := c.optimizeMTUResolvers(updatedConns)
+	if len(validConns) == 0 {
+		if c.log != nil {
+			c.log.Warnf("⚠️ MTU discovery found 0 valid resolvers; returning ErrNoValidConnections")
 		}
+		return ErrNoValidConnections
 	}
 
-	// Apply the fake MTU state globally
-	c.applySyncedMTUState(100, 100, c.encodedCharsForPayload(100))
+	c.applySyncedMTUState(minUp, minDown, minUpChars)
 	c.successMTUChecks = true
+	if c.log != nil {
+		c.log.Infof("✅ MTU discovery complete: valid=%d/%d | synced UP=%dB (%d chars) DOWN=%dB",
+			len(validConns), total, minUp, minUpChars, minDown)
+	}
 	return nil
 }
 
@@ -1510,7 +1546,7 @@ func mtuCryptoOverhead(method int) int {
 	switch method {
 	case 2:
 		return 16
-	case 3, 4, 5:
+	case 3, 4, 5, 6:
 		return 28
 	default:
 		return 0

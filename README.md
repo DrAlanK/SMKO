@@ -1,6 +1,6 @@
 # SMKO — تانل پرسرعت و مقاوم DNS
 
-**SMKO** یک تانل DNS پرسرعت، کم‌تاخیر و مقاوم برای شبکه‌های محدود است که بر پایه نسخه Go پروژه **[MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)** ساخته و اصلاح شده است (با الهام معماری از ایده‌های کاربردی در `vaydns` و `noizdns`).
+**SMKO** یک تانل DNS پرسرعت، کم‌تاخیر و مقاوم برای شبکه‌های محدود است که بر پایه نسخه Go پروژه **[MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)** ساخته و اصلاح شده است.
 
 ---
 
@@ -116,4 +116,3 @@ curl --socks5-hostname 127.0.0.1:18000 -m 15 https://api.ipify.org
 ## قدردانی
 
 - **[MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN)** — پروژه مرجع بالادستی (upstream).
-- الهام‌گرفته‌شده از تجربیات فنی **`noizdns`** و **`vaydns`** در بهینه‌سازی انتقال و نصب سرور DNS.

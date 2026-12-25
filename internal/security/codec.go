@@ -3,6 +3,7 @@
 // Author: DrAlanK
 // Github: https://github.com/DrAlanK
 // Year: 2026
+// Upgraded: SMKO_V2_CORE_UPGRADE (HKDF-SHA256 + AAD binding + ChaCha20-Poly1305 m6)
 // ==============================================================================
 
 package security
@@ -10,7 +11,7 @@ package security
 import (
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/md5"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
@@ -19,7 +20,8 @@ import (
 	"sync"
 
 	"golang.org/x/crypto/chacha20"
-	"golang.org/x/crypto/curve25519" // 🚀 اضافه شده برای هندشیک کلید عمومی نامتقارن
+	"golang.org/x/crypto/chacha20poly1305"
+	"golang.org/x/crypto/curve25519"
 
 	baseCodec "smko-go/internal/basecodec"
 	"smko-go/internal/config"
@@ -31,8 +33,10 @@ var (
 )
 
 const (
-	chachaNonceSize = 16
-	aesNonceSize    = 12
+	chachaNonceSize     = 16
+	aesNonceSize        = 12
+	chachaPolyNonceSize = 12
+	maxCodecMethod      = 6
 )
 
 var cryptoBufferPool = sync.Pool{
@@ -60,6 +64,7 @@ func putCryptoBuffer(bufPtr *[]byte) {
 type Codec struct {
 	method  int
 	key     []byte
+	aad     []byte
 	encrypt func(dst, src []byte) ([]byte, error)
 	decrypt func(dst, src []byte) ([]byte, error)
 }
@@ -69,7 +74,7 @@ func NewCodecFromConfig(cfg config.ServerConfig, rawKey string) (*Codec, error) 
 }
 
 func NewCodec(method int, rawKey string) (*Codec, error) {
-	if method < 0 || method > 5 {
+	if method < 0 || method > maxCodecMethod {
 		return nil, ErrInvalidCodecMethod
 	}
 
@@ -77,6 +82,7 @@ func NewCodec(method int, rawKey string) (*Codec, error) {
 	codec := &Codec{
 		method: method,
 		key:    derivedKey,
+		aad:    []byte(fmt.Sprintf("SMKO-v2-AEAD-m%d", method)),
 	}
 
 	switch method {
@@ -94,8 +100,15 @@ func NewCodec(method int, rawKey string) (*Codec, error) {
 		if err != nil {
 			return nil, err
 		}
-		codec.encrypt = codec.makeAESEncryptor(aead)
-		codec.decrypt = codec.makeAESDecryptor(aead)
+		codec.encrypt = codec.makeAEADEncryptor(aead, aesNonceSize)
+		codec.decrypt = codec.makeAEADDecryptor(aead, aesNonceSize)
+	case 6:
+		aead, err := chacha20poly1305.New(derivedKey)
+		if err != nil {
+			return nil, fmt.Errorf("create chacha20-poly1305: %w", err)
+		}
+		codec.encrypt = codec.makeAEADEncryptor(aead, chachaPolyNonceSize)
+		codec.decrypt = codec.makeAEADDecryptor(aead, chachaPolyNonceSize)
 	default:
 		return nil, ErrInvalidCodecMethod
 	}
@@ -103,11 +116,7 @@ func NewCodec(method int, rawKey string) (*Codec, error) {
 	return codec, nil
 }
 
-// ==============================================================================
-// 🚀 GHOST MODE (Asymmetric Key Exchange - X25519)
-// ==============================================================================
-
-// GenerateX25519KeyPair یک جفت کلید خصوصی و عمومی برای کلاینت یا سرور می‌سازد
+// GenerateX25519KeyPair creates an ephemeral X25519 key pair.
 func GenerateX25519KeyPair() (privateKey, publicKey []byte, err error) {
 	privateKey = make([]byte, curve25519.ScalarSize)
 	if _, err := rand.Read(privateKey); err != nil {
@@ -117,19 +126,14 @@ func GenerateX25519KeyPair() (privateKey, publicKey []byte, err error) {
 	return privateKey, publicKey, err
 }
 
-// ComputeX25519SharedSecret با استفاده از کلید خصوصی خودمان و کلید عمومی طرف مقابل،
-// یک کلید مشترک (Shared Secret) تولید می‌کند که هیچ‌کس در میانه راه نمی‌تواند آن را شنود کند.
+// ComputeX25519SharedSecret derives a uniform 32-byte session key via HKDF-SHA256.
 func ComputeX25519SharedSecret(privateKey, peerPublicKey []byte) ([]byte, error) {
 	secret, err := curve25519.X25519(privateKey, peerPublicKey)
 	if err != nil {
 		return nil, err
 	}
-	// برای امنیت بیشتر و توزیع یکنواخت، کلید مشترک را هش می‌کنیم تا تبدیل به کلید نشست (Session Key) شود
-	hash := sha256.Sum256(secret)
-	return hash[:], nil
+	return hkdfSHA256(secret, []byte("SMKO-v2-X25519-salt"), []byte("SMKO-v2-X25519-session"), 32), nil
 }
-
-// ==============================================================================
 
 func (c *Codec) Encrypt(data []byte) ([]byte, error) {
 	if c == nil {
@@ -302,7 +306,7 @@ func (c *Codec) chachaEncrypt(dst, data []byte) ([]byte, error) {
 
 func (c *Codec) chachaDecrypt(dst, data []byte) ([]byte, error) {
 	if len(data) == 0 {
-		return nil, nil // Return nil per original intention
+		return nil, nil
 	}
 	if len(data) <= chachaNonceSize {
 		return nil, ErrInvalidCiphertext
@@ -322,12 +326,11 @@ func (c *Codec) chachaDecrypt(dst, data []byte) ([]byte, error) {
 		return nil, err
 	}
 	stream.SetCounter(binary.LittleEndian.Uint32(nonce[:4]))
-
 	stream.XORKeyStream(dst, ciphertext)
 	return dst, nil
 }
 
-func (c *Codec) makeAESEncryptor(aead cipher.AEAD) func(dst, src []byte) ([]byte, error) {
+func (c *Codec) makeAEADEncryptor(aead cipher.AEAD, nonceSize int) func(dst, src []byte) ([]byte, error) {
 	return func(dst, src []byte) ([]byte, error) {
 		if len(src) == 0 {
 			if cap(dst) == 0 {
@@ -338,34 +341,34 @@ func (c *Codec) makeAESEncryptor(aead cipher.AEAD) func(dst, src []byte) ([]byte
 			return dst, nil
 		}
 
-		reqSize := aesNonceSize + len(src) + aead.Overhead()
+		reqSize := nonceSize + len(src) + aead.Overhead()
 		if cap(dst) < reqSize {
-			dst = make([]byte, aesNonceSize, reqSize)
+			dst = make([]byte, nonceSize, reqSize)
 		} else {
-			dst = dst[:aesNonceSize]
+			dst = dst[:nonceSize]
 		}
 
-		nonce := dst[:aesNonceSize]
+		nonce := dst[:nonceSize]
 		if _, err := rand.Read(nonce); err != nil {
-			return nil, fmt.Errorf("generate aes-gcm nonce: %w", err)
+			return nil, fmt.Errorf("generate aead nonce: %w", err)
 		}
 
-		dst = aead.Seal(dst, nonce, src, nil)
+		dst = aead.Seal(dst, nonce, src, c.aad)
 		return dst, nil
 	}
 }
 
-func (c *Codec) makeAESDecryptor(aead cipher.AEAD) func(dst, src []byte) ([]byte, error) {
+func (c *Codec) makeAEADDecryptor(aead cipher.AEAD, nonceSize int) func(dst, src []byte) ([]byte, error) {
 	return func(dst, src []byte) ([]byte, error) {
 		if len(src) == 0 {
 			return nil, nil
 		}
-		if len(src) <= aesNonceSize {
+		if len(src) <= nonceSize+aead.Overhead() {
 			return nil, ErrInvalidCiphertext
 		}
 
-		nonce := src[:aesNonceSize]
-		ciphertext := src[aesNonceSize:]
+		nonce := src[:nonceSize]
+		ciphertext := src[nonceSize:]
 
 		if cap(dst) == 0 {
 			dst = make([]byte, 0, len(ciphertext))
@@ -373,7 +376,7 @@ func (c *Codec) makeAESDecryptor(aead cipher.AEAD) func(dst, src []byte) ([]byte
 			dst = dst[:0]
 		}
 
-		plaintext, err := aead.Open(dst, nonce, ciphertext, nil)
+		plaintext, err := aead.Open(dst, nonce, ciphertext, c.aad)
 		if err != nil {
 			return nil, ErrInvalidCiphertext
 		}
@@ -393,27 +396,46 @@ func newAESGCM(key []byte) (cipher.AEAD, error) {
 	return aead, nil
 }
 
+// hkdfSHA256 implements RFC 5869 Extract-and-Expand using stdlib HMAC-SHA256.
+func hkdfSHA256(ikm, salt, info []byte, length int) []byte {
+	if len(salt) == 0 {
+		salt = make([]byte, sha256.Size)
+	}
+	prkMac := hmac.New(sha256.New, salt)
+	prkMac.Write(ikm)
+	prk := prkMac.Sum(nil)
+
+	out := make([]byte, 0, length)
+	var prev []byte
+	for counter := byte(1); len(out) < length; counter++ {
+		mac := hmac.New(sha256.New, prk)
+		mac.Write(prev)
+		mac.Write(info)
+		mac.Write([]byte{counter})
+		prev = mac.Sum(nil)
+		out = append(out, prev...)
+	}
+	return out[:length]
+}
+
+// deriveKey replaces legacy MD5 (method 3), raw zero-padded copy (method 4),
+// and bare unsalted SHA-256 (methods 2, 5) with domain-separated HKDF-SHA256.
 func deriveKey(method int, rawKey string) []byte {
 	bKey := []byte(rawKey)
 	targetLen := requiredDerivedKeyLength(method)
-
-	switch method {
-	case 2, 5:
-		sum := sha256.Sum256(bKey)
-		return sum[:]
-	case 3:
-		sum := md5.Sum(bKey)
-		return sum[:]
-	default:
+	if method <= 1 {
 		key := make([]byte, targetLen)
 		copy(key, bKey)
 		return key
 	}
+	salt := []byte("SMKO-v2-codec-kdf-salt")
+	info := []byte(fmt.Sprintf("SMKO-v2-codec-kdf-method-%d", method))
+	return hkdfSHA256(bKey, salt, info, targetLen)
 }
 
 func requiredDerivedKeyLength(method int) int {
 	switch method {
-	case 2, 5:
+	case 2, 5, 6:
 		return 32
 	case 3:
 		return 16

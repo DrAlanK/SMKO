@@ -37,7 +37,8 @@ func EnsureServerEncryptionKey(cfg config.ServerConfig) (EncryptionKeyInfo, erro
 	raw, err := os.ReadFile(info.Path)
 	if err == nil {
 		key := strings.TrimSpace(string(raw))
-		if len(key) == requiredLength {
+		// SMKO_V22_UNIVERSAL_AEAD: preserve existing 16..256-char keys (including 64-char hex keys).
+		if len(key) >= 16 {
 			info.Key = key
 			info.Loaded = true
 			return info, nil
@@ -71,6 +72,8 @@ func EncryptionMethodName(methodID int) string {
 		return "AES-192-GCM"
 	case 5:
 		return "AES-256-GCM"
+	case 6:
+		return "ChaCha20-Poly1305"
 	default:
 		return "UNKNOWN"
 	}
@@ -79,9 +82,11 @@ func EncryptionMethodName(methodID int) string {
 func requiredKeyLength(methodID int) int {
 	switch methodID {
 	case 3:
-		return 16
+		return 32
 	case 4:
-		return 24
+		return 48
+	case 5, 6:
+		return 64
 	default:
 		return 32
 	}

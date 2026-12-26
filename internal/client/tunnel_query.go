@@ -11,7 +11,6 @@ package client
 
 import (
 	DnsParser "smko-go/internal/dnsparser"
-	Enums "smko-go/internal/enums"
 	VpnProto "smko-go/internal/vpnproto"
 )
 
@@ -21,7 +20,8 @@ type preparedTunnelDomain struct {
 }
 
 func buildTunnelTXTQuestionBytes(domain string, encoded []byte) ([]byte, error) {
-	return DnsParser.BuildTunnelTXTQuestionPacket(domain, encoded, Enums.DNS_RECORD_TYPE_TXT, EDnsSafeUDPSize)
+	qType, ednsSize := activeV31QueryParams(EDnsSafeUDPSize)
+	return DnsParser.BuildTunnelTXTQuestionPacket(domain, encoded, qType, ednsSize)
 }
 
 func prepareTunnelDomain(domain string) (preparedTunnelDomain, error) {

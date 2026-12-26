@@ -162,7 +162,17 @@ func main() {
 		os.Exit(1)
 	}
 
+	universalCodec, err := security.NewUniversalAEADCodec(cfg.DataEncryptionMethod, keyInfo.Key, cfg.UniversalAEADMethods)
+	if err != nil {
+		log.Errorf("\u274C <red>Universal AEAD Codec Setup Failed</red> <magenta>|</magenta> <cyan>%v</cyan>", err)
+		if !*nowaitFlag {
+			waitForExitInput()
+		}
+		os.Exit(1)
+	}
+
 	srv := UDPServer.New(cfg, log, codec, *usersPath)
+	srv.SetUniversalCodec(universalCodec)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -213,7 +223,23 @@ func main() {
 		)
 	}
 
-	log.Infof("\U0001F511 <green>Active Encryption Key: <yellow>%s</yellow></green>", keyInfo.Key)
+	if universalCodec.Enabled() {
+		log.Infof(
+			"\U0001F6E1\uFE0F <green>Universal AEAD Auto-Detect: <cyan>ENABLED</cyan> (methods=<cyan>%v</cyan>, primary=<cyan>%d</cyan>)</green>",
+			universalCodec.EnabledMethods(),
+			cfg.DataEncryptionMethod,
+		)
+	} else {
+		log.Infof(
+			"\U0001F6E1\uFE0F <green>Universal AEAD Auto-Detect: <yellow>DISABLED</yellow> (locked to method=<cyan>%d</cyan>)</green>",
+			cfg.DataEncryptionMethod,
+		)
+	}
+	keyPreview := keyInfo.Key
+	if len(keyPreview) > 8 {
+		keyPreview = keyPreview[:4] + "***" + keyPreview[len(keyPreview)-4:]
+	}
+	log.Infof("\U0001F511 <green>Active Encryption Key: <yellow>%s</yellow> (len=%d)</green>", keyPreview, len(keyInfo.Key))
 	log.Debugf("\u25B6\uFE0F <green>Starting UDP Server...</green>")
 
 	if err := srv.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {

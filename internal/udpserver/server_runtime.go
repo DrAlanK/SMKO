@@ -229,7 +229,11 @@ func (s *Server) dnsWorker(ctx context.Context, conn *net.UDPConn, reqCh <-chan 
 			}
 
 			packetData := req.buf[:req.size]
-			response := s.safeHandlePacket(packetData)
+			srcAddr := ""
+			if req.addr != nil {
+				srcAddr = req.addr.String()
+			}
+			response := s.safeHandlePacketFrom(packetData, srcAddr)
 			if len(response) != 0 {
 
 				writeConn := conn
@@ -252,6 +256,10 @@ func (s *Server) dnsWorker(ctx context.Context, conn *net.UDPConn, reqCh <-chan 
 }
 
 func (s *Server) safeHandlePacket(packet []byte) (response []byte) {
+	return s.safeHandlePacketFrom(packet, "")
+}
+
+func (s *Server) safeHandlePacketFrom(packet []byte, srcAddr string) (response []byte) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if s.log != nil {
@@ -264,7 +272,7 @@ func (s *Server) safeHandlePacket(packet []byte) (response []byte) {
 		}
 	}()
 
-	return s.handlePacket(packet)
+	return s.handlePacketFrom(packet, srcAddr)
 }
 
 func (s *Server) onDrop(addr *net.UDPAddr, queueLen int, queueCap int) {

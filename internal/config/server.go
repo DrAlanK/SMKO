@@ -73,6 +73,7 @@ type ServerConfig struct {
 	SupportedUploadCompressionTypes   []int    `toml:"SUPPORTED_UPLOAD_COMPRESSION_TYPES"`
 	SupportedDownloadCompressionTypes []int    `toml:"SUPPORTED_DOWNLOAD_COMPRESSION_TYPES"`
 	DataEncryptionMethod              int      `toml:"DATA_ENCRYPTION_METHOD"`
+	UniversalAEADMethods              bool     `toml:"UNIVERSAL_AEAD_METHODS"`
 	EncryptionKeyFile                 string   `toml:"ENCRYPTION_KEY_FILE"`
 	LogLevel                          string   `toml:"LOG_LEVEL"`
 	ARQWindowSize                     int      `toml:"ARQ_WINDOW_SIZE"`
@@ -160,6 +161,7 @@ func defaultServerConfig() ServerConfig {
 		SupportedUploadCompressionTypes:   []int{0, 1, 2, 3},
 		SupportedDownloadCompressionTypes: []int{0, 1, 2, 3},
 		DataEncryptionMethod:              1,
+		UniversalAEADMethods:              true,
 		EncryptionKeyFile:                 "encrypt_key.txt",
 		LogLevel:                          "INFO",
 		ARQWindowSize:                     800,

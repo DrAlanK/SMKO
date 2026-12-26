@@ -20,6 +20,10 @@ import (
 )
 
 func (s *Server) handlePacket(packet []byte) []byte {
+	return s.handlePacketFrom(packet, "")
+}
+
+func (s *Server) handlePacketFrom(packet []byte, srcAddr string) []byte {
 	parsed, err := DnsParser.ParseDNSRequestLite(packet)
 	if err != nil {
 		if errors.Is(err, DnsParser.ErrNotDNSRequest) || errors.Is(err, DnsParser.ErrPacketTooShort) {
@@ -36,7 +40,7 @@ func (s *Server) handlePacket(packet []byte) []byte {
 	decision := s.domainMatcher.Match(parsed)
 	switch decision.Action {
 	case domainMatcher.ActionProcess:
-		response := s.handleTunnelCandidate(packet, parsed, decision)
+		response := s.handleTunnelCandidateFrom(packet, parsed, decision, srcAddr)
 		if response != nil {
 			return response
 		}
@@ -55,6 +59,11 @@ func (s *Server) handlePacket(packet []byte) []byte {
 }
 
 func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacket, decision domainMatcher.Decision) []byte {
+	return s.handleTunnelCandidateFrom(packet, parsed, decision, "")
+}
+
+func (s *Server) handleTunnelCandidateFrom(packet []byte, parsed DnsParser.LitePacket, decision domainMatcher.Decision, srcAddr string) []byte {
+	s.ensureV31ConfigLogged()
 	// ۱. استخراج دامنه پایه برای جستجو در users.json
 	var baseDomain string
 	for _, d := range s.cfg.Domain {
@@ -64,31 +73,63 @@ func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacke
 		}
 	}
 
-	// Use per-domain user codec when configured in users.json; otherwise fall back to server codec.
+	// Use per-domain user codec when configured in users.json; otherwise use
+	// the single-key universal AEAD decoder (methods 6, 5, 3, 4) or primary codec.
 	userCodec := s.configManager.GetCodec(baseDomain)
-	if userCodec == nil {
+	var (
+		vpnPacket     VpnProto.Packet
+		matchedMethod int
+		triedMethods  []int
+		err           error
+	)
+	if userCodec != nil {
+		matchedMethod = userCodec.Method()
+		triedMethods = []int{matchedMethod}
+		vpnPacket, err = VpnProto.ParseInflatedFromLabels(decision.Labels, userCodec)
+	} else {
 		if s.configManager.HasRoutes() {
 			if s.log != nil {
 				s.log.Debugf("Drop: no route found in users config for base domain: %s", baseDomain)
 			}
 			return s.buildNoDataResponseLiteLogged(packet, parsed, "unauthorized-user-tunnel")
 		}
-		userCodec = s.codec
+		if s.universalCodec != nil && s.universalCodec.Enabled() {
+			preferred := int(s.lastMatchedMethod.Load())
+			var raw []byte
+			raw, matchedMethod, triedMethods, err = s.universalCodec.DecodeStringAndDecryptAny(decision.Labels, preferred)
+			if err == nil {
+				vpnPacket, err = VpnProto.ParseInflated(raw)
+			}
+		} else {
+			matchedMethod = s.codec.Method()
+			triedMethods = []int{matchedMethod}
+			vpnPacket, err = VpnProto.ParseInflatedFromLabels(decision.Labels, s.codec)
+		}
 	}
 
-	// ۳. بازگشایی پکت با کلید اختصاصی
-	vpnPacket, err := VpnProto.ParseInflatedFromLabels(decision.Labels, userCodec)
-	
-	// 👈 این بلوک جدید به ما دقیقاً میگه مشکل چیه!
 	if err != nil {
 		if s.log != nil {
-			s.log.Debugf("🚨 DECRYPTION FAILED! Domain: %s | Error: %v", baseDomain, err)
+			src := srcAddr
+			if src == "" {
+				src = "unknown"
+			}
+			logKey := src + "|" + baseDomain
+			if s.decryptFailLog.allow(logKey, time.Now(), 5*time.Second) {
+				s.log.Warnf("🚨 DECRYPT_FAIL src=%s domain=%s tried=%v err=%v", src, baseDomain, triedMethods, err)
+			}
 		}
 		return s.buildNoDataResponseLiteLogged(packet, parsed, "vpn-proto-parse-failed")
 	}
 
+	if matchedMethod >= 3 && matchedMethod <= 6 {
+		s.lastMatchedMethod.Store(int32(matchedMethod))
+		if vpnPacket.SessionID != 0 {
+			s.sessions.SetCryptoMethod(vpnPacket.SessionID, matchedMethod)
+		}
+	}
+
 	if s.log != nil {
-		s.log.Debugf("✅ DECRYPTION SUCCESS! Domain: %s | PacketType: %d", baseDomain, vpnPacket.PacketType)
+		s.log.Debugf("✅ DECRYPTION SUCCESS! Domain: %s | Method: %d | PacketType: %d", baseDomain, matchedMethod, vpnPacket.PacketType)
 	}
 
 	if vpnPacket.PacketType == Enums.PACKET_SESSION_CLOSE {
@@ -115,7 +156,7 @@ func (s *Server) handleTunnelCandidate(packet []byte, parsed DnsParser.LitePacke
 	case Enums.PACKET_MTU_DOWN_REQ:
 		return s.handleMTUDownRequest(packet, parsed, decision, vpnPacket)
 	case Enums.PACKET_SESSION_INIT:
-		response := s.handleSessionInitRequest(packet, decision, vpnPacket)
+		response := s.handleSessionInitRequestWithMethod(packet, decision, vpnPacket, matchedMethod)
 		// 👈 بررسی خطای احتمالی در مرحله ساخت سشن
 		if response == nil && s.log != nil {
 			s.log.Debugf("🚨 SESSION INIT FAILED for Domain: %s", baseDomain)

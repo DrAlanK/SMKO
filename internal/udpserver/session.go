@@ -41,6 +41,7 @@ type sessionRecord struct {
 	ID                                  uint8
 	Cookie                              uint8
 	ResponseMode                        uint8
+	CryptoMethod                        int
 	UploadCompression                   uint8
 	DownloadCompression                 uint8
 	UploadMTU                           uint16
@@ -151,6 +152,7 @@ type sessionRuntimeView struct {
 	ID                  uint8
 	Cookie              uint8
 	ResponseMode        uint8
+	CryptoMethod        int
 	ResponseBase64      bool
 	DownloadCompression uint8
 	DownloadMTU         uint16
@@ -365,6 +367,37 @@ func (s *sessionStore) Get(sessionID uint8) (*sessionRecord, bool) {
 		return nil, false
 	}
 	return record, true
+}
+
+func (s *sessionStore) SetCryptoMethod(sessionID uint8, method int) {
+	if s == nil || sessionID == 0 || method < 0 {
+		return
+	}
+	s.mu.RLock()
+	record := s.byID[sessionID]
+	s.mu.RUnlock()
+	if record == nil {
+		return
+	}
+	record.mu.Lock()
+	record.CryptoMethod = method
+	record.mu.Unlock()
+}
+
+func (s *sessionStore) GetCryptoMethod(sessionID uint8) int {
+	if s == nil || sessionID == 0 {
+		return 0
+	}
+	s.mu.RLock()
+	record := s.byID[sessionID]
+	s.mu.RUnlock()
+	if record == nil {
+		return 0
+	}
+	record.mu.RLock()
+	method := record.CryptoMethod
+	record.mu.RUnlock()
+	return method
 }
 
 func (s *sessionStore) HasActive(sessionID uint8) bool {
@@ -718,6 +751,7 @@ func (r *sessionRecord) runtimeView() sessionRuntimeView {
 		ID:                  r.ID,
 		Cookie:              r.Cookie,
 		ResponseMode:        r.ResponseMode,
+		CryptoMethod:        r.CryptoMethod,
 		ResponseBase64:      r.ResponseMode == mtuProbeModeBase64,
 		DownloadCompression: r.DownloadCompression,
 		DownloadMTU:         r.DownloadMTU,

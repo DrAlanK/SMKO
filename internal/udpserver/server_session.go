@@ -753,6 +753,10 @@ func buildPreSessionPacketTypes() [256]bool {
 }
 
 func (s *Server) handleSessionInitRequest(questionPacket []byte, decision domainMatcher.Decision, vpnPacket VpnProto.Packet) []byte {
+	return s.handleSessionInitRequestWithMethod(questionPacket, decision, vpnPacket, s.codec.Method())
+}
+
+func (s *Server) handleSessionInitRequestWithMethod(questionPacket []byte, decision domainMatcher.Decision, vpnPacket VpnProto.Packet, matchedMethod int) []byte {
 	if vpnPacket.SessionID != 0 || len(vpnPacket.Payload) != sessionInitDataSize {
 		return nil
 	}
@@ -785,6 +789,9 @@ func (s *Server) handleSessionInitRequest(questionPacket []byte, decision domain
 		return nil
 	}
 	record.streamCleanup = s.cleanupStreamArtifacts
+	if matchedMethod >= 3 && matchedMethod <= 6 {
+		s.sessions.SetCryptoMethod(record.ID, matchedMethod)
+	}
 
 	if !reused && s.log != nil {
 		s.log.Infof(

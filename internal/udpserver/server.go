@@ -43,6 +43,7 @@ type Server struct {
 	cfg                      config.ServerConfig
 	log                      *logger.Logger
 	codec                    *security.Codec
+	universalCodec           *security.UniversalAEADCodec
 	domainMatcher            *domainMatcher.Matcher
 	configManager            *router.ConfigManager
 	txMuxer                  *router.TxMuxer
@@ -80,6 +81,8 @@ type Server struct {
 	deferredInflightIndex    map[uint8]map[uint16]map[uint64]struct{}
 	immediateConnectedLog    throttledLogState
 	invalidSessionDropLog    throttledLogState
+	decryptFailLog           throttledLogState
+	lastMatchedMethod        atomic.Int32
 	droppedPackets           atomic.Uint64
 	lastDropLogUnix          atomic.Int64
 	deferredDroppedPackets   atomic.Uint64
@@ -179,6 +182,18 @@ func New(cfg config.ServerConfig, log *logger.Logger, codec *security.Codec, use
 				return make([]byte, cfg.MaxPacketSize)
 			},
 		},
+	}
+}
+
+// SetUniversalCodec attaches a single-key UniversalAEADCodec for multi-method
+// authenticated AEAD auto-detection (methods 6, 5, 3, 4).
+func (s *Server) SetUniversalCodec(uc *security.UniversalAEADCodec) {
+	if s == nil {
+		return
+	}
+	s.universalCodec = uc
+	if uc != nil && security.IsAuthenticatedAEADMethod(uc.PrimaryMethod()) {
+		s.lastMatchedMethod.Store(int32(uc.PrimaryMethod()))
 	}
 }
 

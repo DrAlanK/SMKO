@@ -289,11 +289,14 @@ func (c *Client) exchangeDNSOverConnection(conn Connection, query []byte, base64
 		return VpnProto.Packet{}, err
 	}
 
+	start := time.Now()
 	response, err := c.exchangeUDPQueryWithConn(udpConn, query, timeout)
 	if err != nil {
+		c.recordLiveV3Exchange(conn.ResolverLabel, time.Since(start), 0, false)
 		_ = udpConn.Close()
 		return VpnProto.Packet{}, err
 	}
+	c.recordLiveV3Exchange(conn.ResolverLabel, time.Since(start), len(response), true)
 
 	c.putUDPConn(conn.ResolverLabel, udpConn)
 

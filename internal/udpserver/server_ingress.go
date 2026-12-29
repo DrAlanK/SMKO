@@ -73,6 +73,13 @@ func (s *Server) handleTunnelCandidateFrom(packet []byte, parsed DnsParser.LiteP
 		}
 	}
 
+	// Route live SMKO v3.1 wire frames (Base32hex jittered labels + S3 header +
+	// ChaCha20-Poly1305 AEAD + multi-record NULL/TXT/CNAME/MX/SRV/AAAA/A + DRAIN_MORE)
+	// through the real LiveWireServer engine before falling back to legacy VpnProto.
+	if resp, handled := s.tryHandleLiveV3Packet(packet, baseDomain, srcAddr); handled {
+		return resp
+	}
+
 	// Use per-domain user codec when configured in users.json; otherwise use
 	// the single-key universal AEAD decoder (methods 6, 5, 3, 4) or primary codec.
 	userCodec := s.configManager.GetCodec(baseDomain)

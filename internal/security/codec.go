@@ -156,6 +156,21 @@ func (c *Codec) Method() int {
 	return c.method
 }
 
+// DeriveV3MasterKey derives a raw 32-byte master key via HKDF-SHA256 from the
+// codec's active key material for SMKO Transport v3.1 without exposing raw keys
+// or breaking 64-char hex encryption keys.
+func (c *Codec) DeriveV3MasterKey() []byte {
+	if c == nil || len(c.key) == 0 {
+		return nil
+	}
+	return hkdfSHA256(
+		c.key,
+		[]byte("smko-v3-codec-master-salt"),
+		[]byte("smko-v3-codec-master-key"),
+		32,
+	)
+}
+
 func (c *Codec) EncryptAndEncode(data []byte) (string, error) {
 	if c == nil {
 		return "", ErrInvalidCodecMethod

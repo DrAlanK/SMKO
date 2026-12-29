@@ -58,7 +58,12 @@ func (c *Client) buildEncodedAutoWithCompressionTrace(options VpnProto.BuildOpti
 }
 
 // buildTunnelTXTQuery builds an encoded tunnel query with automatic option handling.
+// When TRANSPORT_MODE=v3, outgoing frames are routed through SMKO's real live
+// wire engine (LabelCodec, S3 header, ChaCha20-Poly1305 AEAD, ARQ/SACK, FEC).
 func (c *Client) buildTunnelTXTQuery(domain string, options VpnProto.BuildOptions) ([]byte, error) {
+	if pkt, handled, err := c.tryEncodeLiveV3Query(domain, options); handled {
+		return pkt, err
+	}
 	encoded, err := c.buildEncodedAutoWithCompressionTrace(options)
 	if err != nil {
 		return nil, err
